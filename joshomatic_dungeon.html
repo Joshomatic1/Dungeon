@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>JOSHOMATIC DUNGEON</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=VT323&family=Space+Mono:wght@400;700&display=swap');
+
+:root{
+  --bg: #06070a;
+  --panel: #0d100e;
+  --panel-edge: #1c231c;
+  --phosphor: #6fffa8;
+  --phosphor-dim: #2d6b4a;
+  --amber: #e8a13c;
+  --danger: #ff4d4d;
+  --bat: #b98cff;
+  --pit: #4aa9ff;
+  --rick: #ffd23f;
+  --molotov: #ff8a3d;
+  --fox: #29e0c8;
+  --penthouse: #ff6fae;
+  --ink: #cfeede;
+  --ink-dim: #5c7a6c;
+}
+
+*{ box-sizing:border-box; }
+
+html,body{
+  margin:0; padding:0; height:100%;
+  background: radial-gradient(ellipse at 50% -10%, #0e1512 0%, var(--bg) 60%);
+  color: var(--ink);
+  font-family:'Space Mono', monospace;
+  overflow-x:hidden;
+}
+
+.crt::before{
+  content:"";
+  position:fixed; inset:0;
+  background:repeating-linear-gradient(
+    to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px,
+    rgba(0,0,0,0.18) 3px, rgba(0,0,0,0) 4px
+  );
+  pointer-events:none;
+  z-index:50;
+  mix-blend-mode:multiply;
+}
+.crt::after{
+  content:"";
+  position:fixed; inset:0;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%);
+  pointer-events:none;
+  z-index:51;
+}
+
+header{
+  text-align:center;
+  padding: 22px 10px 10px;
+  position:relative;
+  z-index:2;
+}
+header h1{
+  font-family:'VT323', monospace;
+  font-size: 52px;
+  letter-spacing: 6px;
+  margin:0;
+  color: var(--phosphor);
+  text-shadow: 0 0 6px rgba(111,255,168,0.55), 0 0 22px rgba(111,255,168,0.25);
+  animation: flicker 6s infinite;
+}
+header p.sub{
+  margin: 2px 0 0;
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: var(--ink-dim);
+  text-transform:uppercase;
+}
+@keyframes flicker{
+  0%,100%{ opacity:1; }
+  92%{ opacity:1; }
+  93%{ opacity:0.82; }
+  94%{ opacity:1; }
+  95%{ opacity:0.7; }
+  96%{ opacity:1; }
+}
+
+main{
+  display:flex;
+  flex-wrap:wrap;
+  gap: 18px;
+  max-width: 1080px;
+  margin: 10px auto 40px;
+  padding: 0 16px;
+  position:relative;
+  z-index:2;
+}
+
+.mapPane, .consolePane{
+  background: linear-gradient(180deg, var(--panel), #090b09);
+  border: 1px solid var(--panel-edge);
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px #000, 0 8px 30px rgba(0,0,0,0.5), inset 0 0 40px rgba(111,255,168,0.02);
+  padding: 14px;
+}
+
+.mapPane{ flex: 1 1 460px; min-width: 300px; }
+.consolePane{ flex: 1 1 380px; min-width: 300px; display:flex; flex-direction:column; }
+
+.paneLabel{
+  font-size:10px; letter-spacing:3px; text-transform:uppercase;
+  color: var(--phosphor-dim); margin-bottom:8px; display:flex; justify-content:space-between;
+}
+
+#caveMap{ width:100%; height:auto; display:block; }
+
+.edge{ stroke: #1f2c22; stroke-width:1.6; }
+.edge.lit{ stroke: var(--phosphor-dim); }
+
+.room-circle{ fill:#0f130f; stroke:#25352a; stroke-width:1.6; cursor:pointer; transition: all .15s ease; }
+.room-circle:hover{ stroke: var(--phosphor); }
+.room-label{ fill: var(--ink-dim); font-size:13px; font-family:'Space Mono',monospace; pointer-events:none; text-anchor:middle; dominant-baseline:middle; }
+
+.room-current .room-circle{ fill:#123322; stroke: var(--phosphor); stroke-width:2.4; filter: drop-shadow(0 0 8px rgba(111,255,168,0.85)); }
+.room-current .room-label{ fill: var(--phosphor); }
+
+.room-adjacent .room-circle{ stroke: var(--amber); stroke-width:2; }
+.room-adjacent.selectable .room-circle{ cursor:pointer; }
+.room-adjacent .room-label{ fill: var(--amber); }
+
+.room-danger .room-circle{ fill:#2a0f0f; stroke: var(--danger); }
+.room-danger .room-label{ fill: var(--danger); }
+
+.room-path .room-circle{ stroke: var(--danger); stroke-dasharray:3 2; }
+
+.room-hazard-pit .room-circle{ fill:#0a1c26; stroke: var(--pit); stroke-width:2.4; filter: drop-shadow(0 0 7px rgba(74,169,255,0.6)); }
+.room-hazard-pit .room-label{ fill: var(--pit); }
+.room-hazard-bat .room-circle{ fill:#180f26; stroke: var(--bat); stroke-width:2.4; filter: drop-shadow(0 0 7px rgba(185,140,255,0.6)); }
+.room-hazard-bat .room-label{ fill: var(--bat); }
+.room-hazard-joshomatic .room-circle{ fill:#2a1505; stroke: var(--danger); stroke-width:2.4; filter: drop-shadow(0 0 8px rgba(255,77,77,0.7)); }
+.room-hazard-joshomatic .room-label{ fill: var(--danger); }
+
+.room-hazard-rick .room-circle{ fill:#2a2205; stroke: var(--rick); stroke-width:2.4; filter: drop-shadow(0 0 7px rgba(255,210,63,0.6)); }
+.room-hazard-rick .room-label{ fill: var(--rick); }
+.room-hazard-molotov .room-circle{ fill:#2a1408; stroke: var(--molotov); stroke-width:2.4; filter: drop-shadow(0 0 7px rgba(255,138,61,0.6)); }
+.room-hazard-molotov .room-label{ fill: var(--molotov); }
+.room-hazard-fox .room-circle{ fill:#052a26; stroke: var(--fox); stroke-width:2.4; filter: drop-shadow(0 0 7px rgba(41,224,200,0.6)); }
+.room-hazard-fox .room-label{ fill: var(--fox); }
+.room-hazard-penthouse .room-circle{ fill:#2a0520; stroke: var(--penthouse); stroke-width:2.4; filter: drop-shadow(0 0 7px rgba(255,111,174,0.6)); }
+.room-hazard-penthouse .room-label{ fill: var(--penthouse); }
+.room-revealed .room-circle{ stroke-dasharray:4 2; }
+
+.hazard-badge{ font-size:11px; font-family:'Space Mono',monospace; font-weight:700; text-anchor:middle; pointer-events:none; }
+.hazard-badge.pit{ fill: var(--pit); }
+.hazard-badge.bat{ fill: var(--bat); }
+.hazard-badge.joshomatic{ fill: var(--danger); }
+.hazard-badge.rick{ fill: var(--rick); }
+.hazard-badge.molotov{ fill: var(--molotov); }
+.hazard-badge.fox{ fill: var(--fox); }
+.hazard-badge.penthouse{ fill: var(--penthouse); }
+
+.legend{
+  display:flex; gap:14px; flex-wrap:wrap; margin-top:8px;
+  font-size:10.5px; letter-spacing:1px; color: var(--ink-dim); text-transform:uppercase;
+}
+.legend span{ display:flex; align-items:center; gap:5px; }
+.legend i{ width:9px; height:9px; border-radius:50%; display:inline-block; }
+.legend i.pit{ background: var(--pit); box-shadow:0 0 5px var(--pit); }
+.legend i.bat{ background: var(--bat); box-shadow:0 0 5px var(--bat); }
+.legend i.joshomatic{ background: var(--danger); box-shadow:0 0 5px var(--danger); }
+.legend i.rick{ background: var(--rick); box-shadow:0 0 5px var(--rick); }
+.legend i.molotov{ background: var(--molotov); box-shadow:0 0 5px var(--molotov); }
+.legend i.fox{ background: var(--fox); box-shadow:0 0 5px var(--fox); }
+.legend i.penthouse{ background: var(--penthouse); box-shadow:0 0 5px var(--penthouse); }
+.legend i.current{ background: var(--phosphor); box-shadow:0 0 5px var(--phosphor); }
+
+.stats{
+  display:flex; justify-content:space-between; margin-top:10px;
+  font-size:12px; letter-spacing:1px; color: var(--ink-dim);
+}
+.stats b{ color: var(--phosphor); }
+.stats .knifeVal{ color: var(--amber); }
+.stats .gearVal{ color: var(--rick); }
+
+.log{
+  flex:1; min-height: 230px; max-height: 340px; overflow-y:auto;
+  font-size: 13.5px; line-height:1.55;
+  padding-right:6px;
+  border-bottom:1px dashed var(--panel-edge);
+  margin-bottom:10px;
+}
+.log p{ margin: 0 0 8px; }
+.log p.sys{ color: var(--ink-dim); }
+.log p.sense{ color: var(--amber); }
+.log p.bad{ color: var(--danger); }
+.log p.good{ color: var(--phosphor); }
+.log p.quote{ color: var(--ink); font-style:italic; opacity:0.9; }
+.log p.you::before{ content:"> "; color: var(--phosphor-dim); }
+
+.log::-webkit-scrollbar{ width:6px; }
+.log::-webkit-scrollbar-thumb{ background: var(--panel-edge); border-radius:3px; }
+
+.adjacent-list{
+  display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;
+}
+.roomBtn{
+  background:#0f130f; border:1px solid var(--panel-edge); color: var(--amber);
+  font-family:'Space Mono', monospace; font-size:12px; padding:6px 10px;
+  border-radius:3px; cursor:pointer; letter-spacing:1px;
+}
+.roomBtn:hover{ border-color: var(--amber); box-shadow:0 0 8px rgba(232,161,60,0.3); }
+.roomBtn.picked{ background:#2a1a05; border-color: var(--danger); color: var(--danger); }
+
+.actionRow{ display:flex; gap:8px; margin-top:4px; }
+button.mainBtn{
+  flex:1; padding:10px 8px; font-family:'Space Mono', monospace; font-weight:700;
+  font-size:12.5px; letter-spacing:2px; text-transform:uppercase;
+  background:#0f130f; color: var(--phosphor); border:1px solid var(--phosphor-dim);
+  border-radius:3px; cursor:pointer; transition: all .15s ease;
+}
+button.mainBtn:hover{ background:#152018; box-shadow:0 0 10px rgba(111,255,168,0.25); }
+button.mainBtn.danger{ color: var(--danger); border-color:#5b2020; }
+button.mainBtn.danger:hover{ box-shadow:0 0 10px rgba(255,77,77,0.25); }
+button.mainBtn:disabled{ opacity:0.35; cursor:not-allowed; }
+
+.hidden{ display:none !important; }
+
+.aimHint{ font-size:11px; color: var(--ink-dim); margin: 6px 0; letter-spacing:0.5px; }
+.aimPathRow{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; min-height:26px; }
+.aimChip{ background:#1a0f05; border:1px solid var(--amber); color: var(--amber); font-size:12px; padding:3px 8px; border-radius:3px; }
+
+.overlay{
+  position:fixed; inset:0; background:rgba(0,0,0,0.82);
+  display:flex; align-items:center; justify-content:center; z-index:100;
+}
+.overlayCard{
+  background: var(--panel); border:1px solid var(--panel-edge); border-radius:8px;
+  padding: 34px 30px; max-width:420px; text-align:center;
+  box-shadow: 0 0 60px rgba(0,0,0,0.6);
+}
+.overlayCard h2{
+  font-family:'VT323', monospace; font-size:38px; letter-spacing:3px; margin:0 0 10px;
+}
+.overlayCard.win h2{ color: var(--phosphor); text-shadow:0 0 14px rgba(111,255,168,0.6); }
+.overlayCard.lose h2{ color: var(--danger); text-shadow:0 0 14px rgba(255,77,77,0.6); }
+.overlayCard p{ font-size:13.5px; color: var(--ink-dim); line-height:1.6; margin-bottom:20px; }
+.gear{
+  width:70px; height:70px; margin:0 auto 14px;
+  animation: spin 6s linear infinite;
+}
+@keyframes spin{ from{ transform:rotate(0deg);} to{ transform:rotate(360deg);} }
+
+footer{
+  text-align:center; padding: 0 0 30px; font-size:10px; letter-spacing:2px;
+  color: var(--panel-edge); position:relative; z-index:2;
+}
+
+@media (max-width: 640px){
+  header h1{ font-size:36px; letter-spacing:3px; }
+}
+</style>
+</head>
+<body class="crt">
+
+<header>
+  <h1>JOSHOMATIC DUNGEON</h1>
+  <p class="sub">twenty rooms · one gear-toothed horror · five knives between you and the dark</p>
+</header>
+
+<main>
+  <section class="mapPane">
+    <div class="paneLabel"><span>CAVE MAP</span><span id="modeLabel">MOVE MODE</span></div>
+    <svg id="caveMap" viewBox="0 0 500 480"></svg>
+    <div class="stats">
+      <span>ROOM <b id="roomNum">--</b></span>
+      <span>KNIVES <span class="knifeVal" id="knifeCount">5</span></span>
+      <span>GEARS <span class="gearVal" id="gearCount">0</span></span>
+    </div>
+    <div class="legend">
+      <span><i class="current"></i>You</span>
+      <span><i class="pit"></i>Pit nearby</span>
+      <span><i class="bat"></i>Bats nearby</span>
+      <span><i class="joshomatic"></i>Joshomatic</span>
+      <span><i class="rick"></i>Rick66 nearby</span>
+      <span><i class="molotov"></i>Mister Molotov nearby</span>
+      <span><i class="fox"></i>Fox Ferrari nearby</span>
+      <span><i class="penthouse"></i>The Penthouse nearby</span>
+    </div>
+  </section>
+
+  <section class="consolePane">
+    <div class="paneLabel"><span>TERMINAL</span><span id="turnLabel">TURN 0</span></div>
+    <div class="log" id="log"></div>
+
+    <div id="aimHint" class="aimHint hidden">Click rooms on the map to aim your knife (1–5 rooms), then FIRE. It won't always fly true.</div>
+    <div id="aimPathRow" class="aimPathRow hidden"></div>
+
+    <div class="adjacent-list" id="adjacentRooms"></div>
+
+    <div class="actionRow">
+      <button class="mainBtn" id="moveModeBtn">MOVE</button>
+      <button class="mainBtn danger" id="shootModeBtn">THROW KNIFE</button>
+    </div>
+    <div class="actionRow hidden" id="shootConfirmRow">
+      <button class="mainBtn danger" id="fireBtn" disabled>FIRE</button>
+      <button class="mainBtn" id="cancelAimBtn">CANCEL</button>
+    </div>
+  </section>
+</main>
+
+<footer>JOSHOMATIC INDUSTRIES · SUBTERRANEAN DIVISION</footer>
+
+<div id="overlay" class="overlay hidden">
+  <div class="overlayCard" id="overlayCard">
+    <svg class="gear hidden" id="gearIcon" viewBox="0 0 100 100">
+      <g fill="none" stroke="#6fffa8" stroke-width="4">
+        <circle cx="50" cy="50" r="26"/>
+        <circle cx="50" cy="50" r="8" fill="#6fffa8" stroke="none"/>
+        <g id="gearTeeth"></g>
+      </g>
+    </svg>
+    <h2 id="overlayTitle">GAME OVER</h2>
+    <p id="overlayText"></p>
+    <button class="mainBtn" id="restartBtn">DESCEND AGAIN</button>
+  </div>
+</div>
+
+<script>
+(function(){
+
+// ---------- CAVE TOPOLOGY (dodecahedron graph, 20 rooms) ----------
+const adj = {
+  1:[2,5,8], 2:[1,3,10], 3:[2,4,12], 4:[3,5,14], 5:[1,4,6],
+  6:[5,7,15], 7:[6,8,17], 8:[1,7,9], 9:[8,10,18], 10:[2,9,11],
+  11:[10,12,19], 12:[3,11,13], 13:[12,14,20], 14:[4,13,15], 15:[6,14,16],
+  16:[15,17,20], 17:[7,16,18], 18:[9,17,19], 19:[11,18,20], 20:[13,16,19]
+};
+
+// ---------- LAYOUT (Schlegel-style projection) ----------
+const cx=250, cy=250;
+function pt(r, deg){
+  const rad = deg*Math.PI/180;
+  return { x: cx + r*Math.cos(rad), y: cy - r*Math.sin(rad) };
+}
+const pos = {
+  1: pt(190,18),    2: pt(190,-54),   3: pt(190,-126),  4: pt(190,162),  5: pt(190,90),
+  6: pt(125,90),     7: pt(125,54),    8: pt(125,18),     9: pt(125,-18),  10: pt(125,-54),
+  11: pt(125,-90),   12: pt(125,-126), 13: pt(125,-162),  14: pt(125,162), 15: pt(125,126),
+  16: pt(58,126),     17: pt(58,54),    18: pt(58,-18),     19: pt(58,-90),  20: pt(58,-162)
+};
+
+const edgeSet = new Set();
+Object.keys(adj).forEach(a=>{
+  adj[a].forEach(b=>{
+    const key = [Math.min(a,b), Math.max(a,b)].join('-');
+    edgeSet.add(key);
+  });
+});
+
+// ---------- GAME STATE ----------
+let state = null;
+let gearsCollected = 0;
+
+function rand(n){ return 1 + Math.floor(Math.random()*n); }
+
+function freshGame(){
+  const all = Array.from({length:20}, (_,i)=>i+1);
+  function pickUnique(count, exclude){
+    const pool = all.filter(r=>!exclude.includes(r));
+    const chosen = [];
+    while(chosen.length < count){
+      const c = pool[Math.floor(Math.random()*pool.length)];
+      if(!chosen.includes(c)) chosen.push(c);
+    }
+    return chosen;
+  }
+  const joshomatic = rand(20);
+  const pits = pickUnique(2, [joshomatic]);
+  const bats = pickUnique(2, [joshomatic, ...pits]);
+  let exclude = [joshomatic, ...pits, ...bats];
+
+  let rick66Room = null;
+  if(Math.random() < 0.35){
+    rick66Room = pickUnique(1, exclude)[0];
+    exclude.push(rick66Room);
+  }
+  let molotovRoom = null;
+  if(Math.random() < 0.35){
+    molotovRoom = pickUnique(1, exclude)[0];
+    exclude.push(molotovRoom);
+  }
+  let foxRoom = null;
+  if(Math.random() < 0.35){
+    foxRoom = pickUnique(1, exclude)[0];
+    exclude.push(foxRoom);
+  }
+
+  const penthouseRoom = pickUnique(1, exclude)[0];
+  exclude.push(penthouseRoom);
+
+  const player = pickUnique(1, exclude)[0];
+
+  state = {
+    player, joshomatic, pits, bats,
+    rick66Room, molotovRoom, foxRoom, penthouseRoom,
+    joshomaticRevealed: false, pitsRevealed: false,
+    revealRick: false, revealMolotov: false, revealFox: false,
+    penthouseVisited: false,
+    knives: 5, turn: 0, over: false,
+    mode: 'move',
+    aimPath: []
+  };
+}
+
+// ---------- LOG ----------
+function log(msg, cls){
+  const el = document.getElementById('log');
+  const p = document.createElement('p');
+  if(cls) p.className = cls;
+  p.textContent = msg;
+  el.appendChild(p);
+  el.scrollTop = el.scrollHeight;
+}
+function clearLog(){ document.getElementById('log').innerHTML = ''; }
+
+// ---------- SOUND ----------
+let audioCtx = null;
+function ensureAudio(){
+  if(!audioCtx){
+    try{ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ audioCtx = null; }
+  }
+  if(audioCtx && audioCtx.state === 'suspended'){ audioCtx.resume(); }
+}
+
+function playRoar(){
+  ensureAudio(); if(!audioCtx) return;
+  const t0 = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(95, t0);
+  osc.frequency.exponentialRampToValueAtTime(38, t0+0.65);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(0.28, t0+0.06);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0+0.75);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(t0); osc.stop(t0+0.8);
+}
+
+function playBlip(){
+  ensureAudio(); if(!audioCtx) return;
+  const notes = [220,277,330,220,392,330];
+  let t = audioCtx.currentTime;
+  notes.forEach(f=>{
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = f;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.1, t+0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t+0.12);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t); osc.stop(t+0.14);
+    t += 0.1;
+  });
+}
+
+function playChime(){
+  ensureAudio(); if(!audioCtx) return;
+  const notes = [392,523,659,784];
+  let t = audioCtx.currentTime;
+  notes.forEach(f=>{
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = f;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.15, t+0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t+0.35);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t); osc.stop(t+0.4);
+    t += 0.16;
+  });
+}
+
+function playRickSound(){
+  ensureAudio(); if(!audioCtx) return;
+  const t = audioCtx.currentTime;
+  [[523,0],[659,0.11],[523,0.22]].forEach(([f,delay])=>{
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = f;
+    gain.gain.setValueAtTime(0.0001, t+delay);
+    gain.gain.exponentialRampToValueAtTime(0.16, t+delay+0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t+delay+0.16);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t+delay); osc.stop(t+delay+0.18);
+  });
+}
+
+function playMolotovSound(){
+  ensureAudio(); if(!audioCtx) return;
+  const dur = 0.4;
+  const bufferSize = Math.floor(audioCtx.sampleRate * dur);
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for(let i=0;i<bufferSize;i++){ data[i] = (Math.random()*2-1) * (1 - i/bufferSize); }
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buffer;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(2200, audioCtx.currentTime);
+  filter.frequency.exponentialRampToValueAtTime(500, audioCtx.currentTime+dur);
+  filter.Q.value = 0.8;
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.35, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+dur);
+  noise.connect(filter).connect(gain).connect(audioCtx.destination);
+  noise.start();
+}
+
+function playFoxSound(){
+  ensureAudio(); if(!audioCtx) return;
+  const notes = [196,233,196,294,233,349];
+  let t = audioCtx.currentTime;
+  notes.forEach(f=>{
+    const osc = audioCtx.createOscillator();
+    const filter = audioCtx.createBiquadFilter();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.value = f;
+    filter.type = 'lowpass';
+    filter.frequency.value = 900;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.13, t+0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t+0.13);
+    osc.connect(filter).connect(gain).connect(audioCtx.destination);
+    osc.start(t); osc.stop(t+0.15);
+    t += 0.09;
+  });
+}
+
+function playPenthouseSound(){
+  ensureAudio(); if(!audioCtx) return;
+  const notes = [523,659,784,988,1175];
+  let t = audioCtx.currentTime;
+  notes.forEach(f=>{
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = f;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.13, t+0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t+0.5);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t); osc.stop(t+0.55);
+    t += 0.13;
+  });
+}
+
+const rickQuotes = [
+  '"Sharp knives, sharper wits, kid."',
+  '"Never trust a quiet tunnel."',
+  '"Every gear\'s got a story. Yours is just getting started."'
+];
+const molotovQuotes = [
+  '"Where there\'s smoke, there\'s usually me."',
+  '"Light travels faster than fear. Use it."',
+  '"Knowing where the monster is beats knowing when."'
+];
+const foxQuotes = [
+  '"The bassline never lies about the void."',
+  '"Feel the low end — that\'s the pit talking to you."',
+  '"Every dungeon\'s got rhythm if you listen close enough."'
+];
+
+function maybeQuote(speaker, arr){
+  if(Math.random() < 0.6){
+    log(speaker + ': ' + arr[Math.floor(Math.random()*arr.length)], 'quote');
+  }
+}
+
+const joshomaticFlavor = [
+  "Somewhere below, metal scrapes against stone.",
+  "You hear something heavy knock over what might be a barrel.",
+  "A distant clatter — gears grinding against gears.",
+  "You hear Joshomatic dragging something across the floor.",
+  "Sparks flash faintly down one of the tunnels.",
+  "Something down there is humming along to a tune only it knows.",
+  "A wet, whirring click-click-click echoes and then stops."
+];
+
+// ---------- RENDER MAP ----------
+function renderMap(){
+  const svg = document.getElementById('caveMap');
+  svg.innerHTML = '';
+  const nsSVG = 'http://www.w3.org/2000/svg';
+
+  // edges
+  edgeSet.forEach(key=>{
+    const [a,b] = key.split('-').map(Number);
+    const line = document.createElementNS(nsSVG,'line');
+    line.setAttribute('x1', pos[a].x); line.setAttribute('y1', pos[a].y);
+    line.setAttribute('x2', pos[b].x); line.setAttribute('y2', pos[b].y);
+    let cls = 'edge';
+    if(a===state.player || b===state.player) cls += ' lit';
+    line.setAttribute('class', cls);
+    svg.appendChild(line);
+  });
+
+  // nodes
+  const isAdjacent = adj[state.player];
+  for(let r=1; r<=20; r++){
+    const g = document.createElementNS(nsSVG,'g');
+    let classes = ['room'];
+    let hazardType = null;
+    let revealedOnly = false;
+    if(r === state.player){
+      classes.push('room-current');
+    } else {
+      const isAdj = isAdjacent.includes(r);
+      if(isAdj){
+        classes.push('room-adjacent', state.mode==='aim' ? 'selectable' : '');
+        if(r === state.joshomatic) hazardType = 'joshomatic';
+        else if(state.pits.includes(r)) hazardType = 'pit';
+        else if(state.bats.includes(r)) hazardType = 'bat';
+        else if(state.rick66Room && r === state.rick66Room) hazardType = 'rick';
+        else if(state.molotovRoom && r === state.molotovRoom) hazardType = 'molotov';
+        else if(state.foxRoom && r === state.foxRoom) hazardType = 'fox';
+        else if(r === state.penthouseRoom) hazardType = 'penthouse';
+      }
+      if(!hazardType){
+        if(state.joshomaticRevealed && r === state.joshomatic){ hazardType = 'joshomatic'; revealedOnly = true; }
+        else if(state.pitsRevealed && state.pits.includes(r)){ hazardType = 'pit'; revealedOnly = true; }
+        else if(state.revealRick && state.rick66Room && r === state.rick66Room){ hazardType = 'rick'; revealedOnly = true; }
+        else if(state.revealMolotov && state.molotovRoom && r === state.molotovRoom){ hazardType = 'molotov'; revealedOnly = true; }
+        else if(state.revealFox && state.foxRoom && r === state.foxRoom){ hazardType = 'fox'; revealedOnly = true; }
+      }
+      if(hazardType) classes.push('room-hazard-' + hazardType, revealedOnly ? 'room-revealed' : '');
+    }
+    if(state.mode==='aim' && state.aimPath.includes(r)) classes.push('room-path');
+    g.setAttribute('class', classes.filter(Boolean).join(' '));
+    g.setAttribute('data-room', r);
+
+    const circ = document.createElementNS(nsSVG,'circle');
+    circ.setAttribute('cx', pos[r].x); circ.setAttribute('cy', pos[r].y);
+    circ.setAttribute('r', 15);
+    circ.setAttribute('class','room-circle');
+    g.appendChild(circ);
+
+    const label = document.createElementNS(nsSVG,'text');
+    label.setAttribute('x', pos[r].x); label.setAttribute('y', pos[r].y+1);
+    label.setAttribute('class','room-label');
+    label.textContent = r;
+    g.appendChild(label);
+
+    if(hazardType){
+      const badge = document.createElementNS(nsSVG,'text');
+      badge.setAttribute('x', pos[r].x);
+      badge.setAttribute('y', pos[r].y - 20);
+      badge.setAttribute('class', 'hazard-badge ' + hazardType);
+      const labels = { pit:'◈ PIT', bat:'≈ BATS', joshomatic:'⚙ JOSHOMATIC', rick:'★ RICK66', molotov:'✦ MOLOTOV', fox:'♪ FOX FERRARI', penthouse:'♛ PENTHOUSE' };
+      badge.textContent = labels[hazardType] + (revealedOnly ? ' (spotted)' : '');
+      g.appendChild(badge);
+    }
+
+    g.addEventListener('click', ()=> onRoomClick(r));
+    svg.appendChild(g);
+  }
+
+  document.getElementById('gearCount').textContent = gearsCollected;
+
+  document.getElementById('roomNum').textContent = state.player;
+  document.getElementById('knifeCount').textContent = state.knives;
+  document.getElementById('turnLabel').textContent = 'TURN ' + state.turn;
+}
+
+function renderAdjacentButtons(){
+  const box = document.getElementById('adjacentRooms');
+  box.innerHTML = '';
+  adj[state.player].forEach(r=>{
+    const b = document.createElement('button');
+    b.className = 'roomBtn';
+    if(state.mode==='aim' && state.aimPath.includes(r)) b.classList.add('picked');
+    b.textContent = state.mode==='move' ? ('MOVE TO ' + r) : ('AIM ' + r);
+    b.addEventListener('click', ()=> onRoomClick(r));
+    box.appendChild(b);
+  });
+}
+
+function renderAimPath(){
+  const row = document.getElementById('aimPathRow');
+  row.innerHTML = '';
+  state.aimPath.forEach((r,i)=>{
+    const chip = document.createElement('span');
+    chip.className = 'aimChip';
+    chip.textContent = (i+1) + ': room ' + r;
+    row.appendChild(chip);
+  });
+  document.getElementById('fireBtn').disabled = state.aimPath.length === 0;
+}
+
+// ---------- SENSES ----------
+function describeSenses(){
+  const near = adj[state.player];
+  const msgs = [];
+  if(near.includes(state.joshomatic)) msgs.push("A sour, oily smell hangs in the air. Joshomatic is close.");
+  if(near.some(r=>state.pits.includes(r))) msgs.push("A cold draft claws up from somewhere nearby. A pit.");
+  if(near.some(r=>state.bats.includes(r))) msgs.push("You hear the dry flap of wide leather wings.");
+  if(state.rick66Room && near.includes(state.rick66Room)) msgs.push("A tinny transistor radio crackles out rock 'n' roll nearby.");
+  if(state.molotovRoom && near.includes(state.molotovRoom)) msgs.push("A sharp whiff of gasoline and match-smoke drifts from close by.");
+  if(state.foxRoom && near.includes(state.foxRoom)) msgs.push("A low, filtered synth bassline throbs from somewhere nearby.");
+  if(near.includes(state.penthouseRoom)) msgs.push("You catch a whiff of champagne and hear the faint clink of glasses above.");
+  if(msgs.length===0) msgs.push("It's quiet here. Too quiet, maybe.");
+  msgs.forEach(m=>log(m, 'sense'));
+}
+
+// ---------- ACTIONS ----------
+function onRoomClick(r){
+  if(state.over) return;
+  if(state.mode === 'move'){
+    if(adj[state.player].includes(r)) doMove(r);
+  } else if(state.mode === 'aim'){
+    if(state.aimPath.length < 5){
+      state.aimPath.push(r);
+      renderAimPath();
+      renderMap();
+      renderAdjacentButtons();
+    }
+  }
+}
+
+function doMove(target){
+  state.turn++;
+  log('You move to room ' + target + '.', 'you');
+  state.player = target;
+  resolveRoom();
+  if(state.over) return;
+  joshomaticAmbient();
+  if(state.over) return;
+  renderMap();
+  renderAdjacentButtons();
+  describeSenses();
+}
+
+function resolveRoom(depth){
+  depth = depth || 0;
+  if(depth > 6){ return; } // safety valve against pathological bat loops
+
+  if(state.player === state.joshomatic){
+    endGame(false, "Something closes around you in the dark — cold, mechanical, and very much awake. Joshomatic found you first.");
+    return;
+  }
+  if(state.pits.includes(state.player)){
+    endGame(false, "The floor simply isn't there anymore. You fall a long, long way.");
+    return;
+  }
+  if(state.rick66Room && state.player === state.rick66Room){
+    playRickSound();
+    log("A grizzled guy with a toolbox grins at you: \"Rick66, at your service.\" He tops off your knives and slips away into the dark.", 'good');
+    maybeQuote('Rick66', rickQuotes);
+    state.knives = 5;
+    state.rick66Room = null;
+  }
+  if(state.molotovRoom && state.player === state.molotovRoom){
+    playMolotovSound();
+    log("A wiry man with a lighter and a grin says, \"Name's Mister Molotov. I know exactly where that thing is.\" He points, then vanishes.", 'good');
+    maybeQuote('Mister Molotov', molotovQuotes);
+    state.joshomaticRevealed = true;
+    state.molotovRoom = null;
+  }
+  if(state.foxRoom && state.player === state.foxRoom){
+    playFoxSound();
+    log("Headphones around his neck, a guy nods along to a beat only he can hear: \"Fox Ferrari. I can feel where the floor drops out.\"", 'good');
+    maybeQuote('Fox Ferrari', foxQuotes);
+    state.pitsRevealed = true;
+    state.foxRoom = null;
+  }
+  if(state.penthouseRoom && state.player === state.penthouseRoom && !state.penthouseVisited){
+    playPenthouseSound();
+    state.penthouseVisited = true;
+    log("You step into The Penthouse — plush carpet, three empty champagne glasses, a view of tunnels that shouldn't be visible from here. Somehow you now know exactly where your friends in the dark are standing.", 'good');
+    state.revealRick = true;
+    state.revealMolotov = true;
+    state.revealFox = true;
+  }
+  if(state.bats.includes(state.player)){
+    log('Superbats! They snatch you up and dump you somewhere else entirely.', 'bad');
+    const options = Array.from({length:20}, (_,i)=>i+1).filter(r=>r!==state.player);
+    state.player = options[Math.floor(Math.random()*options.length)];
+    resolveRoom(depth+1);
+  }
+}
+
+function wanderJoshomatic(){
+  const opts = adj[state.joshomatic];
+  state.joshomatic = opts[Math.floor(Math.random()*opts.length)];
+  if(state.joshomatic === state.player){
+    endGame(false, "Joshomatic wanders straight into your room. There is nowhere to run.");
+  }
+}
+
+function joshomaticAmbient(){
+  if(state.over) return;
+  const wanderChance = Math.min(0.30 + gearsCollected*0.07, 0.9);
+  if(Math.random() < wanderChance){
+    wanderJoshomatic();
+    if(state.over) return;
+  }
+  if(Math.random() < 0.25){
+    log(joshomaticFlavor[Math.floor(Math.random()*joshomaticFlavor.length)], 'sense');
+  }
+  const aggro = Math.min(gearsCollected*0.03, 0.3);
+  const roll = Math.random();
+  if(roll < 0.16 + aggro){
+    playRoar();
+    log('A guttural, metallic roar rips through the tunnels.', 'bad');
+  } else if(roll < 0.32 + aggro*1.3){
+    playBlip();
+    log('Faint electronic music pulses somewhere below — Joshomatic is... dancing?', 'sense');
+  }
+}
+
+function fireKnife(path){
+  state.turn++;
+  state.knives--;
+  log('You send a knife toward ' + path.join(' → ') + '.', 'you');
+
+  let current = state.player;
+  let hit = false, selfHit = false, deflected = false;
+  const travel = [];
+
+  for(const target of path){
+    const options = adj[current];
+    let actual;
+    if(options.includes(target) && Math.random() > 0.22){
+      actual = target;
+    } else {
+      actual = options[Math.floor(Math.random()*options.length)];
+      log('The knife glances off the rock and veers toward room ' + actual + '.', 'bad');
+    }
+    travel.push(actual);
+    current = actual;
+    if(current === state.joshomatic){
+      const deflectChance = Math.min(gearsCollected*0.08, 0.65);
+      if(Math.random() < deflectChance){
+        deflected = true;
+        log("Joshomatic's plating shrieks as it bats the knife aside without even slowing down.", 'bad');
+      } else {
+        hit = true;
+      }
+      break;
+    }
+    if(current === state.player){ selfHit = true; break; }
+  }
+
+  if(hit){
+    endGame(true, "A grinding shriek echoes through the tunnels, then silence. Gears clatter to a stop somewhere in the dark. Joshomatic is dead.");
+    return;
+  }
+  if(selfHit){
+    endGame(false, "The knife finds its way back through the tunnels and buries itself in you instead. Should've aimed better.");
+    return;
+  }
+
+  if(!deflected) log('The knife clatters uselessly into the dark. No hit.', 'bad');
+
+  joshomaticAmbient();
+  if(state.over) return;
+
+  if(state.knives <= 0){
+    endGame(false, "Your knives are gone. You are alone in the dark with Joshomatic, and it is not gone.");
+    return;
+  }
+
+  exitAimMode();
+  renderMap();
+  renderAdjacentButtons();
+  describeSenses();
+}
+
+function endGame(won, text){
+  state.over = true;
+  const overlay = document.getElementById('overlay');
+  const card = document.getElementById('overlayCard');
+  const title = document.getElementById('overlayTitle');
+  const body = document.getElementById('overlayText');
+  const gear = document.getElementById('gearIcon');
+
+  card.className = 'overlayCard ' + (won ? 'win' : 'lose');
+  title.textContent = won ? 'JOSHOMATIC SLAIN' : 'YOU ARE GONE';
+  gear.classList.toggle('hidden', !won);
+
+  if(won){
+    gearsCollected++;
+    document.getElementById('gearCount').textContent = gearsCollected;
+    buildGearTeeth();
+    playChime();
+    text += ' You pry a gear loose and pocket it — ' + gearsCollected + ' collected so far.';
+  }
+  body.textContent = text;
+
+  log(text, won ? 'good' : 'bad');
+  overlay.classList.remove('hidden');
+}
+
+function buildGearTeeth(){
+  const g = document.getElementById('gearTeeth');
+  g.innerHTML = '';
+  for(let i=0;i<10;i++){
+    const deg = i*36;
+    const rad = deg*Math.PI/180;
+    const x1 = 50 + 26*Math.cos(rad), y1 = 50 + 26*Math.sin(rad);
+    const x2 = 50 + 34*Math.cos(rad), y2 = 50 + 34*Math.sin(rad);
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',x1); line.setAttribute('y1',y1);
+    line.setAttribute('x2',x2); line.setAttribute('y2',y2);
+    g.appendChild(line);
+  }
+}
+
+// ---------- MODE SWITCHING ----------
+function enterAimMode(){
+  state.mode = 'aim';
+  state.aimPath = [];
+  document.getElementById('modeLabel').textContent = 'AIM MODE';
+  document.getElementById('aimHint').classList.remove('hidden');
+  document.getElementById('aimPathRow').classList.remove('hidden');
+  document.getElementById('shootConfirmRow').classList.remove('hidden');
+  document.getElementById('moveModeBtn').classList.add('hidden');
+  document.getElementById('shootModeBtn').classList.add('hidden');
+  renderAimPath();
+  renderMap();
+  renderAdjacentButtons();
+}
+
+function exitAimMode(){
+  state.mode = 'move';
+  state.aimPath = [];
+  document.getElementById('modeLabel').textContent = 'MOVE MODE';
+  document.getElementById('aimHint').classList.add('hidden');
+  document.getElementById('aimPathRow').classList.add('hidden');
+  document.getElementById('shootConfirmRow').classList.add('hidden');
+  document.getElementById('moveModeBtn').classList.remove('hidden');
+  document.getElementById('shootModeBtn').classList.remove('hidden');
+}
+
+// ---------- INIT / EVENTS ----------
+document.getElementById('moveModeBtn').addEventListener('click', ()=>{
+  if(state.mode !== 'move'){ exitAimMode(); renderMap(); renderAdjacentButtons(); }
+});
+document.getElementById('shootModeBtn').addEventListener('click', enterAimMode);
+document.getElementById('cancelAimBtn').addEventListener('click', ()=>{
+  exitAimMode(); renderMap(); renderAdjacentButtons();
+});
+document.getElementById('fireBtn').addEventListener('click', ()=>{
+  if(state.aimPath.length > 0) fireKnife(state.aimPath.slice());
+});
+document.getElementById('restartBtn').addEventListener('click', startGame);
+
+function startGame(){
+  freshGame();
+  document.getElementById('overlay').classList.add('hidden');
+  exitAimMode();
+  clearLog();
+  log('You climb down into the Joshomatic Dungeon. Twenty rooms, carved in a shape that hurts slightly to look at.', 'sys');
+  log('Five knives on your belt. Something with too many teeth waits below — and you may not be entirely alone down here.', 'sys');
+  renderMap();
+  renderAdjacentButtons();
+  describeSenses();
+}
+
+startGame();
+})();
+</script>
+</body>
+</html>
