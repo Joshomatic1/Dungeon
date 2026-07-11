@@ -293,10 +293,11 @@ footer{
 
 @media (max-width: 640px){
   header h1{ font-size:36px; letter-spacing:3px; }
+  .guideBtn{ top:10px; right:10px; padding:6px 10px; font-size:10px; }
 }
 
 .guideBtn{
-  position:absolute; top:22px; right:16px;
+  position:fixed; top:18px; right:18px; z-index:60;
   background:#0f130f; color: var(--phosphor); border:1px solid var(--phosphor-dim);
   font-family:'Space Mono', monospace; font-weight:700; font-size:11px; letter-spacing:2px;
   padding:8px 14px; border-radius:3px; cursor:pointer; text-transform:uppercase;
