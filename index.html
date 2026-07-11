@@ -294,11 +294,36 @@ footer{
 @media (max-width: 640px){
   header h1{ font-size:36px; letter-spacing:3px; }
 }
+
+.guideBtn{
+  position:absolute; top:22px; right:16px;
+  background:#0f130f; color: var(--phosphor); border:1px solid var(--phosphor-dim);
+  font-family:'Space Mono', monospace; font-weight:700; font-size:11px; letter-spacing:2px;
+  padding:8px 14px; border-radius:3px; cursor:pointer; text-transform:uppercase;
+}
+.guideBtn:hover{ background:#152018; box-shadow:0 0 10px rgba(111,255,168,0.25); }
+
+.guideCard{
+  max-width:600px; width:92%; max-height:82vh; overflow-y:auto; text-align:left;
+}
+.guideCard h2{ text-align:center; }
+.guideContent h3{
+  font-family:'VT323', monospace; color: var(--phosphor); letter-spacing:2px;
+  font-size:20px; margin:18px 0 6px; border-bottom:1px dashed var(--panel-edge); padding-bottom:4px;
+}
+.guideContent h3:first-child{ margin-top:0; }
+.guideContent p{ font-size:12.5px; color: var(--ink-dim); line-height:1.6; margin:4px 0 8px; }
+.guideContent ul{ margin:0 0 8px; padding-left:18px; }
+.guideContent li{ font-size:12.5px; color: var(--ink-dim); line-height:1.6; margin-bottom:6px; }
+.guideContent li strong{ color: var(--ink); }
+.guideContent .swatch{ display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }
+.guideCard .mainBtn{ margin-top:16px; }
 </style>
 </head>
 <body class="crt">
 
 <header>
+  <button id="guideBtn" class="guideBtn">GUIDE</button>
   <h1>JOSHOMATIC DUNGEON</h1>
   <p class="sub">twenty rooms · one gear-toothed horror · knives between you and the dark</p>
 </header>
@@ -371,6 +396,54 @@ footer{
     <h2 id="overlayTitle">GAME OVER</h2>
     <p id="overlayText"></p>
     <button class="mainBtn" id="restartBtn">DESCEND AGAIN</button>
+  </div>
+</div>
+
+<div id="guideOverlay" class="overlay hidden">
+  <div class="overlayCard guideCard">
+    <h2>GUIDE</h2>
+    <div class="guideContent">
+
+      <h3>Objective</h3>
+      <p>You're dropped into a cave of 20 rooms wired together like a dodecahedron. Somewhere in there is Joshomatic — a gear-toothed horror you can't see coming. Find it and kill it with a knife before it finds you, a pit swallows you, or you run out of knives and options. Each kill earns you a gear, and gears both power you up between runs and make Joshomatic more dangerous. It's a spiral: the deeper you go, the harder it gets.</p>
+
+      <h3>Controls</h3>
+      <ul>
+        <li><strong>Move</strong> — click an adjacent room on the map or a "MOVE TO" button.</li>
+        <li><strong>Throw Knife</strong> — enter Aim mode and click up to 5 rooms to plot a knife's path, then FIRE. Knives don't always fly true.</li>
+        <li><strong>Click Joshomatic directly</strong> on the map to auto-throw a knife along the shortest possible path to it.</li>
+        <li><strong>Fix a room</strong> — click an adjacent destroyed room (or its "FIX ROOM" button) to clear the rubble. Costs a turn.</li>
+        <li><strong>Auto</strong> — toggle it on and the game plays itself: shopping, throwing, navigating, repairing, and re-descending after death.</li>
+      </ul>
+
+      <h3>Hazards</h3>
+      <ul>
+        <li><span class="swatch" style="background:var(--danger)"></span><strong>Joshomatic</strong> — the monster. Walking into its room is fatal unless you have a sword or shield. It wanders, sometimes sleeps, can go berserk and leap across the cave, and gets tougher (more mobile, more likely to deflect knives, may destroy rooms or find its own shield) the more gears you've collected.</li>
+        <li><span class="swatch" style="background:var(--pit)"></span><strong>Pits</strong> — bottomless. Falling in ends the run instantly.</li>
+        <li><span class="swatch" style="background:var(--bat)"></span><strong>Superbats</strong> — sweep you to a random room if you walk in on them. Knives kill them outright.</li>
+        <li><span class="swatch" style="background:#4a4a4a"></span><strong>Destroyed rooms</strong> — collapsed tunnels Joshomatic leaves behind at high gear counts. Impassable until you fix them (up to 5 can be destroyed at once).</li>
+      </ul>
+
+      <h3>Characters</h3>
+      <ul>
+        <li><span class="swatch" style="background:var(--rick)"></span><strong>Rick66</strong> — refills your knives to your full carrying capacity when you meet him, then leaves the cave for good.</li>
+        <li><span class="swatch" style="background:var(--molotov)"></span><strong>Mister Molotov</strong> — reveals Joshomatic's exact location on the map for the rest of the run.</li>
+        <li><span class="swatch" style="background:var(--fox)"></span><strong>Fox Ferrari</strong> — reveals both pits and bats on the map for the rest of the run.</li>
+        <li><span class="swatch" style="background:var(--penthouse)"></span><strong>The Penthouse</strong> — a safe room (until 10+ gears, when Joshomatic can finally reach it too). First visit reveals wherever Rick66, Molotov, and Fox Ferrari currently are — and if Rick66 isn't in the cave, he's waiting here instead. It also houses the black market.</li>
+      </ul>
+      <p>Careless knife throws can accidentally kill Rick66, Molotov, or Fox Ferrari — they aren't bulletproof.</p>
+
+      <h3>Gear &amp; the Black Market</h3>
+      <ul>
+        <li><strong>Gears</strong> — earned one per Joshomatic kill, lost one per death. Shown as current/best. Your current count also drives Joshomatic's difficulty scaling.</li>
+        <li><strong>🛡 Shield</strong> (2 gears) — blocks one Joshomatic attack, then breaks. Carries between runs. Can occasionally be found lying around too.</li>
+        <li><strong>🗡 Sword</strong> (3 gears) — instantly kills Joshomatic the next time you meet face to face, then breaks. Carries between runs.</li>
+        <li><strong>🎒 Bandolier</strong> (3 gears) — raises your knife capacity to 8 and grants 3 knives immediately. Carries between runs.</li>
+      </ul>
+
+      <p style="margin-top:14px;">Good luck. Joshomatic is listening.</p>
+    </div>
+    <button class="mainBtn" id="closeGuideBtn">CLOSE</button>
   </div>
 </div>
 
@@ -1691,6 +1764,12 @@ document.getElementById('fireBtn').addEventListener('click', ()=>{
   if(state.aimPath.length > 0) fireKnife(state.aimPath.slice());
 });
 document.getElementById('restartBtn').addEventListener('click', startGame);
+document.getElementById('guideBtn').addEventListener('click', ()=>{
+  document.getElementById('guideOverlay').classList.remove('hidden');
+});
+document.getElementById('closeGuideBtn').addEventListener('click', ()=>{
+  document.getElementById('guideOverlay').classList.add('hidden');
+});
 document.getElementById('autoBtn').addEventListener('click', toggleAuto);
 document.getElementById('buyShieldBtn').addEventListener('click', buyShield);
 document.getElementById('buySwordBtn').addEventListener('click', buySword);
