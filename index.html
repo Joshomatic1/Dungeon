@@ -153,6 +153,11 @@ main{
 .room-destroyed .room-circle{ fill:#0a0a0a; stroke:#4a4a4a; stroke-width:1.6; stroke-dasharray:2 3; opacity:0.55; }
 .room-destroyed .room-label{ fill:#4a4a4a; }
 .room-destroyed{ cursor:not-allowed; }
+.room-destroyed-fixable .room-circle{ cursor:pointer; stroke: var(--pit); opacity:0.85; }
+.room-destroyed-fixable .room-label{ fill: var(--pit); }
+.room-destroyed-fixable{ cursor:pointer; }
+.hazard-badge.destroyed{ fill:#7a7a7a; }
+.room-destroyed-fixable .hazard-badge.destroyed{ fill: var(--pit); }
 
 .hazard-badge{ font-size:11px; font-family:'Space Mono',monospace; font-weight:700; text-anchor:middle; pointer-events:none; }
 .hazard-badge.pit{ fill: var(--pit); }
@@ -180,13 +185,22 @@ main{
 .legend i.destroyed{ background:#4a4a4a; }
 .legend i.current{ background: var(--phosphor); box-shadow:0 0 5px var(--phosphor); }
 
+.inventory{ display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+.invBadge{
+  font-size:10px; padding:3px 8px; border:1px solid var(--panel-edge); border-radius:3px;
+  color: var(--ink-dim); letter-spacing:1px; text-transform:uppercase;
+}
+.invBadge.owned{ color: var(--phosphor); border-color: var(--phosphor-dim); box-shadow:0 0 6px rgba(111,255,168,0.25); }
+
 #statusVal.enraged-text{ color: var(--danger); text-shadow:0 0 6px rgba(255,77,77,0.7); animation: pulseText 1.1s infinite; }
+#statusVal.sleeping-text{ color: var(--pit); text-shadow:0 0 6px rgba(74,169,255,0.6); animation: pulseText 2.4s infinite; }
 @keyframes pulseText{ 0%,100%{ opacity:1; } 50%{ opacity:0.55; } }
 .mapPane.enraged-pane{ border-color: var(--danger); box-shadow: 0 0 0 1px #000, 0 0 24px rgba(255,77,77,0.35), inset 0 0 40px rgba(255,77,77,0.04); animation: pulseBorder 1.4s infinite; }
 @keyframes pulseBorder{ 0%,100%{ box-shadow: 0 0 0 1px #000, 0 0 16px rgba(255,77,77,0.25); } 50%{ box-shadow: 0 0 0 1px #000, 0 0 30px rgba(255,77,77,0.55); } }
+.mapPane.sleeping-pane{ border-color: var(--pit); box-shadow: 0 0 0 1px #000, 0 0 18px rgba(74,169,255,0.25); }
 
 .stats{
-  display:flex; justify-content:space-between; margin-top:10px;
+  display:flex; justify-content:space-between; flex-wrap:wrap; row-gap:4px; margin-top:10px;
   font-size:12px; letter-spacing:1px; color: var(--ink-dim);
 }
 .stats b{ color: var(--phosphor); }
@@ -221,6 +235,16 @@ main{
 }
 .roomBtn:hover{ border-color: var(--amber); box-shadow:0 0 8px rgba(232,161,60,0.3); }
 .roomBtn.picked{ background:#2a1a05; border-color: var(--danger); color: var(--danger); }
+.roomBtn.fixBtn{ border-color: var(--pit); color: var(--pit); }
+.roomBtn.fixBtn:hover{ border-color: var(--pit); box-shadow:0 0 8px rgba(74,169,255,0.3); }
+
+.penthouseShop{
+  margin-bottom:10px; padding:10px; border:1px solid var(--penthouse); border-radius:4px;
+  background: rgba(255,111,174,0.06);
+}
+.penthouseShop .paneLabel{ color: var(--penthouse); margin-bottom:8px; }
+.shopBtn{ display:block; width:100%; margin-bottom:6px; text-align:left; padding-left:12px; }
+.shopBtn:last-child{ margin-bottom:0; }
 
 .actionRow{ display:flex; gap:8px; margin-top:4px; }
 button.mainBtn{
@@ -233,6 +257,7 @@ button.mainBtn:hover{ background:#152018; box-shadow:0 0 10px rgba(111,255,168,0
 button.mainBtn.danger{ color: var(--danger); border-color:#5b2020; }
 button.mainBtn.danger:hover{ box-shadow:0 0 10px rgba(255,77,77,0.25); }
 button.mainBtn:disabled{ opacity:0.35; cursor:not-allowed; }
+button.mainBtn.active{ background:#2a1a05; color: var(--rick); border-color: var(--rick); }
 
 .hidden{ display:none !important; }
 
@@ -275,7 +300,7 @@ footer{
 
 <header>
   <h1>JOSHOMATIC DUNGEON</h1>
-  <p class="sub">twenty rooms · one gear-toothed horror · five knives between you and the dark</p>
+  <p class="sub">twenty rooms · one gear-toothed horror · knives between you and the dark</p>
 </header>
 
 <main>
@@ -284,8 +309,8 @@ footer{
     <svg id="caveMap" viewBox="0 0 500 480"></svg>
     <div class="stats">
       <span>ROOM <b id="roomNum">--</b></span>
-      <span>KNIVES <span class="knifeVal" id="knifeCount">5</span></span>
-      <span>GEARS <span class="gearVal" id="gearCount">0</span></span>
+      <span>KNIVES <span class="knifeVal" id="knifeCount">5/5</span></span>
+      <span>GEARS <span class="gearVal" id="gearCount">0/0</span></span>
       <span>STATUS <b id="statusVal">CALM</b></span>
     </div>
     <div class="legend">
@@ -299,13 +324,21 @@ footer{
       <span><i class="penthouse"></i>The Penthouse</span>
       <span><i class="destroyed"></i>Destroyed</span>
     </div>
+    <div class="inventory" id="inventoryBar"></div>
   </section>
 
   <section class="consolePane">
     <div class="paneLabel"><span>TERMINAL</span><span id="turnLabel">TURN 0</span></div>
     <div class="log" id="log"></div>
 
-    <div id="aimHint" class="aimHint hidden">Click rooms on the map to aim your knife (1–5 rooms), then FIRE. It won't always fly true.</div>
+    <div id="penthouseShop" class="penthouseShop hidden">
+      <div class="paneLabel"><span>THE PENTHOUSE — BLACK MARKET</span></div>
+      <button class="mainBtn shopBtn" id="buyShieldBtn">🛡 SHIELD — 2 GEARS</button>
+      <button class="mainBtn shopBtn" id="buySwordBtn">🗡 SWORD — 3 GEARS</button>
+      <button class="mainBtn shopBtn" id="buyBandolierBtn">🎒 BANDOLIER — 3 GEARS</button>
+    </div>
+
+    <div id="aimHint" class="aimHint hidden">Click rooms on the map to aim your knife (1–5 rooms), then FIRE. It won't always fly true. Tip: click Joshomatic directly to auto-throw via the shortest path.</div>
     <div id="aimPathRow" class="aimPathRow hidden"></div>
 
     <div class="adjacent-list" id="adjacentRooms"></div>
@@ -317,6 +350,9 @@ footer{
     <div class="actionRow hidden" id="shootConfirmRow">
       <button class="mainBtn danger" id="fireBtn" disabled>FIRE</button>
       <button class="mainBtn" id="cancelAimBtn">CANCEL</button>
+    </div>
+    <div class="actionRow">
+      <button class="mainBtn" id="autoBtn">AUTO: OFF</button>
     </div>
   </section>
 </main>
@@ -342,6 +378,7 @@ footer{
 (function(){
 
 // ---------- CAVE TOPOLOGY (dodecahedron graph, 20 rooms) ----------
+const MAX_DESTROYED = 5;
 const adj = {
   1:[2,5,8], 2:[1,3,10], 3:[2,4,12], 4:[3,5,14], 5:[1,4,6],
   6:[5,7,15], 7:[6,8,17], 8:[1,7,9], 9:[8,10,18], 10:[2,9,11],
@@ -370,12 +407,44 @@ Object.keys(adj).forEach(a=>{
   });
 });
 
-// ---------- GAME STATE ----------
+// ---------- PERSISTENT PROGRESSION (carries across descents) ----------
 let state = null;
 let gearsCollected = 0;
+let maxGears = 0;
 let carriedKnives = 4; // first descent grants 4+1 = 5 knives; later descents carry over
+let hasShield = false;
+let hasSword = false;
+let hasBandolier = false;
+let autoModeOn = false;
 
 function rand(n){ return 1 + Math.floor(Math.random()*n); }
+function maxKnives(){ return hasBandolier ? 8 : 5; }
+
+function updateGearDisplay(){
+  const el = document.getElementById('gearCount');
+  if(el) el.textContent = gearsCollected + '/' + maxGears;
+}
+
+function updateKnifeDisplay(){
+  const el = document.getElementById('knifeCount');
+  if(el) el.textContent = state.knives + '/' + maxKnives();
+}
+
+function renderInventory(){
+  const el = document.getElementById('inventoryBar');
+  if(!el) return;
+  el.innerHTML = '';
+  [
+    { owned: hasShield, label: '🛡 SHIELD' },
+    { owned: hasSword, label: '🗡 SWORD' },
+    { owned: hasBandolier, label: '🎒 BANDOLIER' }
+  ].forEach(it=>{
+    const span = document.createElement('span');
+    span.className = 'invBadge' + (it.owned ? ' owned' : '');
+    span.textContent = it.label;
+    el.appendChild(span);
+  });
+}
 
 function freshGame(){
   const all = Array.from({length:20}, (_,i)=>i+1);
@@ -414,14 +483,35 @@ function freshGame(){
 
   const player = pickUnique(1, exclude)[0];
 
+  // 8+ gears: the cave may already have collapsed rooms before you even set foot in it.
+  let startDestroyed = [];
+  if(gearsCollected >= 8){
+    const forbidden = [player, joshomatic];
+    if(gearsCollected < 10) forbidden.push(penthouseRoom);
+    let pool = all.filter(r => !forbidden.includes(r) && !startDestroyed.includes(r));
+    if(pool.length) startDestroyed.push(pool[Math.floor(Math.random()*pool.length)]);
+    let rolling = true;
+    while(rolling && startDestroyed.length < MAX_DESTROYED){
+      const chance = Math.min((gearsCollected-8)*0.08, 0.6);
+      if(Math.random() < chance){
+        pool = all.filter(r => !forbidden.includes(r) && !startDestroyed.includes(r));
+        if(pool.length === 0){ rolling = false; break; }
+        startDestroyed.push(pool[Math.floor(Math.random()*pool.length)]);
+      } else {
+        rolling = false;
+      }
+    }
+  }
+
   state = {
     player, joshomatic, pits, bats,
     rick66Room, molotovRoom, foxRoom, penthouseRoom,
-    joshomaticRevealed: false, pitsRevealed: false,
+    joshomaticRevealed: false, pitsRevealed: false, batsRevealed: false,
     revealRick: false, revealMolotov: false, revealFox: false,
     penthouseVisited: false,
-    destroyedRooms: [], enraged: false,
-    knives: Math.min(carriedKnives + 1, 5), turn: 0, over: false,
+    destroyedRooms: startDestroyed, enraged: false,
+    asleep: false, sleepTurnsLeft: 0, joshShield: false, deflectCount: 0,
+    knives: Math.min(carriedKnives + 1, maxKnives()), turn: 0, over: false,
     mode: 'move',
     aimPath: []
   };
@@ -594,6 +684,139 @@ function playHuntKill(){
   }, 320);
 }
 
+function playSnooze(){
+  ensureAudio(); if(!audioCtx) return;
+  const t0 = audioCtx.currentTime;
+  [0, 0.5].forEach(delay=>{
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(90, t0+delay);
+    osc.frequency.linearRampToValueAtTime(65, t0+delay+0.35);
+    gain.gain.setValueAtTime(0.0001, t0+delay);
+    gain.gain.exponentialRampToValueAtTime(0.12, t0+delay+0.1);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0+delay+0.38);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t0+delay); osc.stop(t0+delay+0.4);
+  });
+}
+
+function playMissTone(){
+  ensureAudio(); if(!audioCtx) return;
+  const t0 = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(340, t0);
+  osc.frequency.exponentialRampToValueAtTime(140, t0+0.22);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(0.14, t0+0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0+0.24);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(t0); osc.stop(t0+0.26);
+}
+
+function playPurchaseSound(){
+  ensureAudio(); if(!audioCtx) return;
+  const notes = [660, 880];
+  let t = audioCtx.currentTime;
+  notes.forEach(f=>{
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = f;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.12, t+0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t+0.15);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t); osc.stop(t+0.17);
+    t += 0.09;
+  });
+}
+
+function playSwordAcquire(){
+  ensureAudio(); if(!audioCtx) return;
+  // F# B Db F#
+  const notes = [739.99, 987.77, 1108.73, 1479.98];
+  let t = audioCtx.currentTime;
+  notes.forEach(f=>{
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = f;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.17, t+0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t+0.42);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t); osc.stop(t+0.44);
+    t += 0.24;
+  });
+}
+
+function playSwordKill(){
+  ensureAudio(); if(!audioCtx) return;
+  const t0 = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(1200, t0);
+  osc.frequency.exponentialRampToValueAtTime(200, t0+0.3);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(0.3, t0+0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0+0.32);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(t0); osc.stop(t0+0.34);
+}
+
+function playShieldPickup(){
+  ensureAudio(); if(!audioCtx) return;
+  const t0 = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(500, t0);
+  osc.frequency.exponentialRampToValueAtTime(300, t0+0.1);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(0.15, t0+0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0+0.18);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(t0); osc.stop(t0+0.2);
+}
+
+function playShieldBreak(){
+  ensureAudio(); if(!audioCtx) return;
+  const dur = 0.3;
+  const bufferSize = Math.floor(audioCtx.sampleRate * dur);
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for(let i=0;i<bufferSize;i++){ data[i] = (Math.random()*2-1) * (1 - i/bufferSize); }
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buffer;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'highpass';
+  filter.frequency.value = 1500;
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.35, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+dur);
+  noise.connect(filter).connect(gain).connect(audioCtx.destination);
+  noise.start();
+}
+
+function playJoshShieldSound(){
+  ensureAudio(); if(!audioCtx) return;
+  const t0 = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(180, t0);
+  osc.frequency.exponentialRampToValueAtTime(120, t0+0.2);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(0.22, t0+0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0+0.22);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(t0); osc.stop(t0+0.24);
+}
+
 const rickQuotes = [
   '"Sharp knives, sharper wits, kid."',
   '"Never trust a quiet tunnel."',
@@ -653,7 +876,9 @@ function renderMap(){
     let revealedOnly = false;
 
     if(state.destroyedRooms.includes(r)){
+      const fixable = adj[state.player].includes(r);
       classes.push('room-destroyed');
+      if(fixable) classes.push('room-destroyed-fixable');
       g.setAttribute('class', classes.join(' '));
       g.setAttribute('data-room', r);
 
@@ -673,9 +898,10 @@ function renderMap(){
       badge.setAttribute('x', pos[r].x);
       badge.setAttribute('y', pos[r].y - 20);
       badge.setAttribute('class', 'hazard-badge destroyed');
-      badge.textContent = '✕ DESTROYED';
+      badge.textContent = fixable ? '✕ DESTROYED (click to fix)' : '✕ DESTROYED';
       g.appendChild(badge);
 
+      g.addEventListener('click', ()=> onRoomClick(r));
       svg.appendChild(g);
       continue;
     }
@@ -697,6 +923,7 @@ function renderMap(){
       if(!hazardType){
         if(state.joshomaticRevealed && r === state.joshomatic){ hazardType = 'joshomatic'; revealedOnly = true; }
         else if(state.pitsRevealed && state.pits.includes(r)){ hazardType = 'pit'; revealedOnly = true; }
+        else if(state.batsRevealed && state.bats.includes(r)){ hazardType = 'bat'; revealedOnly = true; }
         else if(state.revealRick && state.rick66Room && r === state.rick66Room){ hazardType = 'rick'; revealedOnly = true; }
         else if(state.revealMolotov && state.molotovRoom && r === state.molotovRoom){ hazardType = 'molotov'; revealedOnly = true; }
         else if(state.revealFox && state.foxRoom && r === state.foxRoom){ hazardType = 'fox'; revealedOnly = true; }
@@ -733,26 +960,49 @@ function renderMap(){
     svg.appendChild(g);
   }
 
-  document.getElementById('gearCount').textContent = gearsCollected;
+  updateGearDisplay();
+  updateKnifeDisplay();
+  renderInventory();
+  renderPenthouseShop();
 
   const statusEl = document.getElementById('statusVal');
-  statusEl.textContent = state.enraged ? 'ENRAGED' : 'CALM';
-  statusEl.classList.toggle('enraged-text', state.enraged);
-  document.querySelector('.mapPane').classList.toggle('enraged-pane', state.enraged);
+  statusEl.textContent = state.asleep ? 'SLEEPING' : (state.enraged ? 'ENRAGED' : 'CALM');
+  statusEl.classList.toggle('enraged-text', state.enraged && !state.asleep);
+  statusEl.classList.toggle('sleeping-text', state.asleep);
+  const mp = document.querySelector('.mapPane');
+  mp.classList.toggle('enraged-pane', state.enraged && !state.asleep);
+  mp.classList.toggle('sleeping-pane', state.asleep);
 
   document.getElementById('roomNum').textContent = state.player;
-  document.getElementById('knifeCount').textContent = state.knives;
   document.getElementById('turnLabel').textContent = 'TURN ' + state.turn;
+}
+
+function renderPenthouseShop(){
+  const shop = document.getElementById('penthouseShop');
+  if(!shop) return;
+  if(state.over || state.player !== state.penthouseRoom){
+    shop.classList.add('hidden');
+    return;
+  }
+  shop.classList.remove('hidden');
+  document.getElementById('buyShieldBtn').disabled = hasShield || gearsCollected < 2;
+  document.getElementById('buySwordBtn').disabled = hasSword || gearsCollected < 3;
+  document.getElementById('buyBandolierBtn').disabled = hasBandolier || gearsCollected < 3;
 }
 
 function renderAdjacentButtons(){
   const box = document.getElementById('adjacentRooms');
   box.innerHTML = '';
-  adj[state.player].filter(r => !state.destroyedRooms.includes(r)).forEach(r=>{
+  adj[state.player].forEach(r=>{
     const b = document.createElement('button');
     b.className = 'roomBtn';
-    if(state.mode==='aim' && state.aimPath.includes(r)) b.classList.add('picked');
-    b.textContent = state.mode==='move' ? ('MOVE TO ' + r) : ('AIM ' + r);
+    if(state.destroyedRooms.includes(r)){
+      b.classList.add('fixBtn');
+      b.textContent = 'FIX ROOM ' + r;
+    } else {
+      if(state.mode==='aim' && state.aimPath.includes(r)) b.classList.add('picked');
+      b.textContent = state.mode==='move' ? ('MOVE TO ' + r) : ('AIM ' + r);
+    }
     b.addEventListener('click', ()=> onRoomClick(r));
     box.appendChild(b);
   });
@@ -785,10 +1035,55 @@ function describeSenses(){
   msgs.forEach(m=>log(m, 'sense'));
 }
 
+// ---------- PATHFINDING ----------
+function shortestKnifePath(start, goal){
+  // Knives can travel through the air over rubble, so destroyed rooms don't block this.
+  if(start === goal) return [];
+  const visited = new Set([start]);
+  const queue = [[start]];
+  while(queue.length){
+    const path = queue.shift();
+    const node = path[path.length-1];
+    for(const nb of adj[node]){
+      if(nb === goal) return path.slice(1).concat(nb);
+      if(!visited.has(nb)){
+        visited.add(nb);
+        queue.push(path.concat(nb));
+      }
+    }
+  }
+  return null;
+}
+
+function bfsPlayerPath(start, goal, blocked){
+  blocked = blocked || [];
+  if(start === goal) return [];
+  const visited = new Set([start]);
+  const queue = [[start]];
+  while(queue.length){
+    const path = queue.shift();
+    const node = path[path.length-1];
+    for(const nb of adj[node]){
+      if(state.destroyedRooms.includes(nb)) continue;
+      if(blocked.includes(nb) && nb !== goal) continue;
+      if(nb === goal) return path.slice(1).concat(nb);
+      if(!visited.has(nb)){
+        visited.add(nb);
+        queue.push(path.concat(nb));
+      }
+    }
+  }
+  return null;
+}
+
 // ---------- ACTIONS ----------
 function onRoomClick(r){
   if(state.over) return;
-  if(state.destroyedRooms.includes(r)) return;
+  if(r === state.joshomatic){ attackJoshomatic(); return; }
+  if(state.destroyedRooms.includes(r)){
+    if(adj[state.player].includes(r)) fixRoom(r);
+    return;
+  }
   if(state.mode === 'move'){
     if(adj[state.player].includes(r)) doMove(r);
   } else if(state.mode === 'aim'){
@@ -801,6 +1096,32 @@ function onRoomClick(r){
   }
 }
 
+function fixRoom(r){
+  if(state.over) return;
+  if(!adj[state.player].includes(r)) return;
+  if(!state.destroyedRooms.includes(r)) return;
+  state.turn++;
+  state.destroyedRooms = state.destroyedRooms.filter(x => x !== r);
+  log('You clear the rubble from room ' + r + ' and shore up the ceiling. The tunnel is passable again.', 'good');
+  joshomaticAmbient();
+  if(state.over) return;
+  renderMap();
+  renderAdjacentButtons();
+  describeSenses();
+}
+
+function attackJoshomatic(){
+  if(state.over) return;
+  if(state.knives <= 0){
+    log('You have no knives to throw.', 'bad');
+    return;
+  }
+  const path = shortestKnifePath(state.player, state.joshomatic);
+  if(!path || path.length === 0) return;
+  exitAimMode();
+  fireKnife(path);
+}
+
 function doMove(target){
   state.turn++;
   log('You move to room ' + target + '.', 'you');
@@ -809,9 +1130,41 @@ function doMove(target){
   if(state.over) return;
   joshomaticAmbient();
   if(state.over) return;
+
+  if(state.knives === 0 && !state.rick66Room){
+    if(Math.random() < 0.15){
+      state.knives = Math.min(state.knives + 1, maxKnives());
+      log('Something glints in the dim light — a lone knife left behind. You pick it up.', 'good');
+    }
+  }
+  if(!hasShield){
+    const shieldChance = Math.min(0.02 + maxGears*0.004, 0.15);
+    if(Math.random() < shieldChance){
+      hasShield = true;
+      log('Tucked behind some rubble — a dented but serviceable shield. You strap it on.', 'good');
+      playShieldPickup();
+    }
+  }
+
   renderMap();
   renderAdjacentButtons();
   describeSenses();
+}
+
+function joshomaticEncounterPlayer(deathMessage){
+  if(hasSword){
+    hasSword = false;
+    playSwordKill();
+    endGame(true, "Your sword flashes in the dark — one clean stroke and Joshomatic falls silent for good. The blade shatters from the impact, but it did its job.");
+    return;
+  }
+  if(hasShield){
+    hasShield = false;
+    playShieldBreak();
+    log('Your shield takes the blow instead — metal shrieks and buckles, but you\'re still standing. The shield is destroyed.', 'good');
+    return;
+  }
+  endGame(false, deathMessage);
 }
 
 function resolveRoom(depth){
@@ -819,8 +1172,19 @@ function resolveRoom(depth){
   if(depth > 6){ return; } // safety valve against pathological bat loops
 
   if(state.player === state.joshomatic){
-    endGame(false, "Something closes around you in the dark — cold, mechanical, and very much awake. Joshomatic found you first.");
-    return;
+    if(state.asleep){
+      state.asleep = false;
+      state.enraged = true;
+      log('You nearly step on a sleeping Joshomatic! It jolts awake with a shriek and leaps away into the dark, now furious.', 'bad');
+      playRoar();
+      const options = Array.from({length:20}, (_,i)=>i+1).filter(r => r !== state.player && joshomaticCanEnter(r));
+      if(options.length){
+        state.joshomatic = options[Math.floor(Math.random()*options.length)];
+      }
+    } else {
+      joshomaticEncounterPlayer("Something closes around you in the dark — cold, mechanical, and very much awake. Joshomatic found you first.");
+      return;
+    }
   }
   if(state.pits.includes(state.player)){
     endGame(false, "The floor simply isn't there anymore. You fall a long, long way.");
@@ -830,7 +1194,7 @@ function resolveRoom(depth){
     playRickSound();
     log("A grizzled guy with a toolbox grins at you: \"Rick66, at your service.\" He tops off your knives and slips away into the dark.", 'good');
     maybeQuote('Rick66', rickQuotes);
-    state.knives = 5;
+    state.knives = maxKnives();
     state.rick66Room = null;
   }
   if(state.molotovRoom && state.player === state.molotovRoom){
@@ -842,9 +1206,10 @@ function resolveRoom(depth){
   }
   if(state.foxRoom && state.player === state.foxRoom){
     playFoxSound();
-    log("Headphones around his neck, a guy nods along to a beat only he can hear: \"Fox Ferrari. I can feel where the floor drops out.\"", 'good');
+    log("Headphones around his neck, a guy nods along to a beat only he can hear: \"Fox Ferrari. I can feel where the floor drops out, and I can hear those bats coming a mile off.\"", 'good');
     maybeQuote('Fox Ferrari', foxQuotes);
     state.pitsRevealed = true;
+    state.batsRevealed = true;
     state.foxRoom = null;
   }
   if(state.penthouseRoom && state.player === state.penthouseRoom && !state.penthouseVisited){
@@ -858,7 +1223,7 @@ function resolveRoom(depth){
       playRickSound();
       log("Rick66 turns out to be here after all, boots up on the coffee table: \"Figured this was as good a place as any to wait.\" He tops off your knives.", 'good');
       maybeQuote('Rick66', rickQuotes);
-      state.knives = 5;
+      state.knives = maxKnives();
     }
   }
   if(state.bats.includes(state.player)){
@@ -869,30 +1234,56 @@ function resolveRoom(depth){
   }
 }
 
+function joshomaticCanEnter(r){
+  if(gearsCollected < 10 && r === state.penthouseRoom) return false;
+  if(state.destroyedRooms.includes(r)) return false;
+  return true;
+}
+
 function relocateJoshomatic(newRoom){
   const oldRoom = state.joshomatic;
   state.joshomatic = newRoom;
   maybeDestroyRoom(oldRoom);
   if(state.over) return;
+
+  if(state.bats.includes(state.joshomatic)){
+    if(state.enraged){
+      state.bats = state.bats.filter(b => b !== state.joshomatic);
+      log('Joshomatic snatches a superbat out of the air mid-stride and crushes it without slowing down.', 'bad');
+    } else if(Math.random() < 0.5){
+      const options = Array.from({length:20}, (_,i)=>i+1).filter(r => r !== state.joshomatic && joshomaticCanEnter(r));
+      if(options.length){
+        state.joshomatic = options[Math.floor(Math.random()*options.length)];
+        log('Superbats scoop Joshomatic up mid-stride and dump it somewhere else in the cave.', 'sense');
+      }
+    }
+  }
+
   if(state.joshomatic === state.player){
-    endGame(false, "Joshomatic wanders straight into your room. There is nowhere to run.");
+    joshomaticEncounterPlayer("Joshomatic wanders straight into your room. There is nowhere to run.");
   }
 }
 
 function maybeDestroyRoom(room){
   if(gearsCollected < 7) return;
-  if(room === state.penthouseRoom || room === state.player) return;
+  if(room === state.player) return;
+  if(room === state.penthouseRoom && gearsCollected < 10) return;
   if(state.destroyedRooms.includes(room)) return;
+  if(state.destroyedRooms.length >= MAX_DESTROYED) return;
   const destroyChance = Math.min((gearsCollected-6)*0.07, 0.45);
   if(Math.random() < destroyChance){
     state.destroyedRooms.push(room);
-    log('Joshomatic tears through room ' + room + ' as it leaves — the ceiling comes down. That tunnel is gone for good.', 'bad');
+    if(room === state.penthouseRoom){
+      log('Joshomatic tears into The Penthouse itself — champagne glasses shatter, marble cracks, and the safest room in the cave collapses into rubble.', 'bad');
+    } else {
+      log('Joshomatic tears through room ' + room + ' as it leaves — the ceiling comes down. That tunnel is gone for good.', 'bad');
+    }
   }
 }
 
 function wanderJoshomatic(){
-  // Joshomatic ignores pits entirely (never checked against them) and is barred from The Penthouse.
-  const opts = adj[state.joshomatic].filter(r => r !== state.penthouseRoom && !state.destroyedRooms.includes(r));
+  // Joshomatic ignores pits entirely (never checked against them).
+  const opts = adj[state.joshomatic].filter(r => joshomaticCanEnter(r));
   if(opts.length === 0) return;
   const newRoom = opts[Math.floor(Math.random()*opts.length)];
   relocateJoshomatic(newRoom);
@@ -900,7 +1291,7 @@ function wanderJoshomatic(){
 
 function leapJoshomatic(){
   const options = Array.from({length:20}, (_,i)=>i+1)
-    .filter(r => r !== state.joshomatic && r !== state.penthouseRoom && !state.destroyedRooms.includes(r));
+    .filter(r => r !== state.joshomatic && joshomaticCanEnter(r));
   if(options.length === 0) return;
   const newRoom = options[Math.floor(Math.random()*options.length)];
   playRoar();
@@ -923,12 +1314,41 @@ function huntCharacter(){
 function joshomaticAmbient(){
   if(state.over) return;
 
+  if(state.asleep){
+    state.sleepTurnsLeft--;
+    if(state.sleepTurnsLeft <= 0){
+      state.asleep = false;
+      log('Joshomatic stirs and wakes up.', 'sense');
+    } else if(Math.random() < 0.6){
+      playSnooze();
+      log('A slow, rhythmic mechanical snore rattles through the tunnels.', 'sense');
+    }
+    return;
+  }
+
   if(gearsCollected >= 5){
     const huntChance = Math.min((gearsCollected-4)*0.06, 0.5);
     if(Math.random() < huntChance){
       huntCharacter();
       if(state.over) return;
     }
+  }
+
+  if(gearsCollected >= 15 && !state.joshShield){
+    if(Math.random() < 0.05){
+      state.joshShield = true;
+      log('Something metallic clatters into place somewhere below — Joshomatic has scavenged a shield of its own.', 'bad');
+      playJoshShieldSound();
+    }
+  }
+
+  const sleepChance = Math.max(0.12 - gearsCollected*0.01, 0.02);
+  if(Math.random() < sleepChance){
+    state.asleep = true;
+    state.sleepTurnsLeft = 3 + Math.floor(Math.random()*4); // 3-6 turns
+    log('The sounds from below fade to nothing... Joshomatic has gone quiet. Asleep, maybe.', 'sense');
+    playSnooze();
+    return;
   }
 
   let moved = false;
@@ -963,30 +1383,43 @@ function joshomaticAmbient(){
 }
 
 function fireKnife(path){
+  if(state.knives <= 0){
+    log('You have no knives left to throw.', 'bad');
+    return;
+  }
   state.turn++;
   state.knives--;
   log('You send a knife toward ' + path.join(' → ') + '.', 'you');
 
+  const veerChance = Math.max(0.22 - maxGears*0.012, 0.05);
+
   let current = state.player;
-  let hit = false, selfHit = false, deflected = false, batKilled = false;
-  const travel = [];
+  let hit = false, deflected = false;
 
   for(const target of path){
     const options = adj[current];
     let actual;
-    if(options.includes(target) && Math.random() > 0.22){
+    if(options.includes(target) && Math.random() > veerChance){
       actual = target;
     } else {
       actual = options[Math.floor(Math.random()*options.length)];
       log('The knife glances off the rock and veers toward room ' + actual + '.', 'bad');
     }
-    travel.push(actual);
     current = actual;
+
     if(current === state.joshomatic){
       const deflectChance = Math.min(gearsCollected*0.08, 0.65);
-      if(Math.random() < deflectChance){
+      const maxDeflects = gearsCollected < 5 ? 1 : (gearsCollected < 10 ? 2 : Infinity);
+      const canDeflect = state.deflectCount < maxDeflects;
+      if(canDeflect && Math.random() < deflectChance){
         deflected = true;
+        state.deflectCount++;
         log("Joshomatic's plating shrieks as it bats the knife aside without even slowing down.", 'bad');
+      } else if(state.joshShield){
+        state.joshShield = false;
+        deflected = true;
+        log('Joshomatic raises a scavenged shield and blocks the blow entirely! The shield shatters from the impact.', 'bad');
+        playShieldBreak();
       } else {
         hit = true;
       }
@@ -995,21 +1428,35 @@ function fireKnife(path){
     if(state.bats.includes(current)){
       state.bats = state.bats.filter(b => b !== current);
       log('The knife catches a superbat mid-flight — it shrieks and drops from the ceiling, dead.', 'good');
-      batKilled = true;
       continue;
     }
-    if(current === state.player){ selfHit = true; break; }
+    if(state.rick66Room && current === state.rick66Room){
+      log('Your knife catches Rick66 completely off guard — he goes down before he can even curse at you. He\'s gone for good.', 'bad');
+      state.rick66Room = null;
+      continue;
+    }
+    if(state.molotovRoom && current === state.molotovRoom){
+      log('The knife takes Mister Molotov out mid-monologue. Should have watched where you were throwing.', 'bad');
+      state.molotovRoom = null;
+      continue;
+    }
+    if(state.foxRoom && current === state.foxRoom){
+      log('Fox Ferrari\'s beat cuts out mid-drop as your knife finds him. He won\'t be spotting anything else this run.', 'bad');
+      state.foxRoom = null;
+      continue;
+    }
+    if(current === state.player){
+      log('The blade whips back past your ear and buries itself harmlessly in the dirt. Knives can\'t hurt you — small mercies.', 'sense');
+      break;
+    }
   }
 
   if(hit){
     endGame(true, "A grinding shriek echoes through the tunnels, then silence. Gears clatter to a stop somewhere in the dark. Joshomatic is dead.");
     return;
   }
-  if(selfHit){
-    endGame(false, "The knife finds its way back through the tunnels and buries itself in you instead. Should've aimed better.");
-    return;
-  }
 
+  playMissTone();
   if(!deflected) log('The knife clatters uselessly into the dark. No hit.', 'bad');
 
   if(gearsCollected >= 6 && !state.enraged){
@@ -1019,11 +1466,6 @@ function fireKnife(path){
 
   joshomaticAmbient();
   if(state.over) return;
-
-  if(state.knives <= 0){
-    endGame(false, "Your knives are gone. You are alone in the dark with Joshomatic, and it is not gone.");
-    return;
-  }
 
   exitAimMode();
   renderMap();
@@ -1045,24 +1487,32 @@ function endGame(won, text){
 
   if(won){
     gearsCollected++;
-    document.getElementById('gearCount').textContent = gearsCollected;
+    if(gearsCollected > maxGears) maxGears = gearsCollected;
+    updateGearDisplay();
     buildGearTeeth();
     playChime();
     text += ' You pry a gear loose and pocket it — ' + gearsCollected + ' collected so far.';
-  } else if(gearsCollected > 0){
-    gearsCollected--;
-    document.getElementById('gearCount').textContent = gearsCollected;
-    text += ' In the fall, one of your gears slips loose and is lost — ' + gearsCollected + ' remain.';
+    carriedKnives = state.knives;
+  } else {
+    if(gearsCollected > 0){
+      gearsCollected--;
+      updateGearDisplay();
+      text += ' In the fall, one of your gears slips loose and is lost — ' + gearsCollected + ' remain.';
+    }
+    carriedKnives = 4; // dying always resets you to 5 knives next descent
   }
 
-  carriedKnives = state.knives;
-  const nextKnives = Math.min(carriedKnives + 1, 5);
+  const nextKnives = Math.min(carriedKnives + 1, maxKnives());
   text += ' You will descend again with ' + nextKnives + ' knife' + (nextKnives===1 ? '' : 's') + '.';
 
   body.textContent = text;
 
   log(text, won ? 'good' : 'bad');
   overlay.classList.remove('hidden');
+
+  if(autoModeOn){
+    setTimeout(()=>{ if(autoModeOn) startGame(); }, 1800);
+  }
 }
 
 function buildGearTeeth(){
@@ -1078,6 +1528,129 @@ function buildGearTeeth(){
     line.setAttribute('x2',x2); line.setAttribute('y2',y2);
     g.appendChild(line);
   }
+}
+
+// ---------- SHOP ----------
+function buyShield(){
+  if(state.over || state.player !== state.penthouseRoom) return;
+  if(hasShield || gearsCollected < 2) return;
+  gearsCollected -= 2;
+  hasShield = true;
+  updateGearDisplay();
+  log('You trade 2 gears for a scavenged riot shield. Feels solid.', 'good');
+  playPurchaseSound();
+  renderInventory();
+  renderPenthouseShop();
+}
+
+function buySword(){
+  if(state.over || state.player !== state.penthouseRoom) return;
+  if(hasSword || gearsCollected < 3) return;
+  gearsCollected -= 3;
+  hasSword = true;
+  updateGearDisplay();
+  log('You trade 3 gears for a wicked-looking sword. This changes things.', 'good');
+  playSwordAcquire();
+  renderInventory();
+  renderPenthouseShop();
+}
+
+function buyBandolier(){
+  if(state.over || state.player !== state.penthouseRoom) return;
+  if(hasBandolier || gearsCollected < 3) return;
+  gearsCollected -= 3;
+  hasBandolier = true;
+  state.knives = Math.min(state.knives + 3, maxKnives());
+  updateGearDisplay();
+  updateKnifeDisplay();
+  log('You trade 3 gears for a bandolier stuffed with extra knives.', 'good');
+  playPurchaseSound();
+  renderInventory();
+  renderPenthouseShop();
+}
+
+// ---------- AUTO PLAY ----------
+function joshomaticDistance(){
+  const path = shortestKnifePath(state.player, state.joshomatic);
+  return path ? path.length : Infinity;
+}
+
+function autoChooseMove(){
+  const avoid = [...state.pits, state.joshomatic];
+  let goal = null;
+  if(state.knives <= 0){
+    goal = state.rick66Room || state.penthouseRoom;
+  } else if(state.player !== state.penthouseRoom && ((!hasSword && gearsCollected>=3) || (!hasShield && gearsCollected>=2) || (!hasBandolier && gearsCollected>=3))){
+    goal = state.penthouseRoom;
+  } else if(state.molotovRoom && !state.joshomaticRevealed){
+    goal = state.molotovRoom;
+  } else if(state.foxRoom && !(state.pitsRevealed && state.batsRevealed)){
+    goal = state.foxRoom;
+  } else if(state.rick66Room && state.knives < maxKnives()){
+    goal = state.rick66Room;
+  } else if(joshomaticDistance() > 2){
+    // close the gap toward Joshomatic (if known) so knives are within range
+    goal = state.joshomaticRevealed ? state.joshomatic : null;
+  }
+
+  if(goal && goal !== state.player){
+    let path = bfsPlayerPath(state.player, goal, avoid);
+    if(!path) path = bfsPlayerPath(state.player, goal, []);
+    if(path && path.length) return path[0];
+  }
+
+  const safeOptions = adj[state.player].filter(r => !state.destroyedRooms.includes(r) && !avoid.includes(r));
+  if(safeOptions.length) return safeOptions[Math.floor(Math.random()*safeOptions.length)];
+  const anyOptions = adj[state.player].filter(r => !state.destroyedRooms.includes(r) && r !== state.joshomatic);
+  if(anyOptions.length) return anyOptions[Math.floor(Math.random()*anyOptions.length)];
+  return null;
+}
+
+function autoStep(){
+  if(!autoModeOn || !state || state.over) return;
+
+  if(state.player === state.penthouseRoom){
+    if(!hasSword && gearsCollected >= 3){ buySword(); scheduleAutoStep(); return; }
+    if(!hasShield && gearsCollected >= 2){ buyShield(); scheduleAutoStep(); return; }
+    if(!hasBandolier && gearsCollected >= 3){ buyBandolier(); scheduleAutoStep(); return; }
+  }
+
+  // Only throw when Joshomatic is one or two rooms away.
+  if(state.knives > 0 && joshomaticDistance() <= 2){
+    attackJoshomatic();
+    if(state.over) return;
+    scheduleAutoStep();
+    return;
+  }
+
+  // May choose to repair an adjacent destroyed room instead of moving on.
+  const adjacentDestroyed = adj[state.player].filter(r => state.destroyedRooms.includes(r));
+  if(adjacentDestroyed.length && Math.random() < 0.5){
+    fixRoom(adjacentDestroyed[Math.floor(Math.random()*adjacentDestroyed.length)]);
+    if(state.over) return;
+    scheduleAutoStep();
+    return;
+  }
+
+  const next = autoChooseMove();
+  if(next !== null){
+    doMove(next);
+    if(state.over) return;
+  }
+  scheduleAutoStep();
+}
+
+function scheduleAutoStep(){
+  if(!autoModeOn || !state || state.over) return;
+  setTimeout(autoStep, 900);
+}
+
+function toggleAuto(){
+  autoModeOn = !autoModeOn;
+  const btn = document.getElementById('autoBtn');
+  btn.textContent = autoModeOn ? 'AUTO: ON' : 'AUTO: OFF';
+  btn.classList.toggle('active', autoModeOn);
+  if(autoModeOn) scheduleAutoStep();
 }
 
 // ---------- MODE SWITCHING ----------
@@ -1118,6 +1691,10 @@ document.getElementById('fireBtn').addEventListener('click', ()=>{
   if(state.aimPath.length > 0) fireKnife(state.aimPath.slice());
 });
 document.getElementById('restartBtn').addEventListener('click', startGame);
+document.getElementById('autoBtn').addEventListener('click', toggleAuto);
+document.getElementById('buyShieldBtn').addEventListener('click', buyShield);
+document.getElementById('buySwordBtn').addEventListener('click', buySword);
+document.getElementById('buyBandolierBtn').addEventListener('click', buyBandolier);
 
 function startGame(){
   freshGame();
@@ -1125,10 +1702,14 @@ function startGame(){
   exitAimMode();
   clearLog();
   log('You climb down into the Joshomatic Dungeon. Twenty rooms, carved in a shape that hurts slightly to look at.', 'sys');
-  log('Five knives on your belt. Something with too many teeth waits below — and you may not be entirely alone down here.', 'sys');
+  log('Knives on your belt: ' + state.knives + '. Something with too many teeth waits below — and you may not be entirely alone down here.', 'sys');
+  if(state.destroyedRooms.length){
+    log('Before you even take a step, you spot collapsed tunnels: room' + (state.destroyedRooms.length>1 ? 's ' : ' ') + state.destroyedRooms.join(', ') + ' — already caved in.', 'bad');
+  }
   renderMap();
   renderAdjacentButtons();
   describeSenses();
+  if(autoModeOn) scheduleAutoStep();
 }
 
 startGame();
