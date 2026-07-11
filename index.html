@@ -150,6 +150,10 @@ main{
 .room-hazard-penthouse .room-label{ fill: var(--penthouse); }
 .room-revealed .room-circle{ stroke-dasharray:4 2; }
 
+.room-destroyed .room-circle{ fill:#0a0a0a; stroke:#4a4a4a; stroke-width:1.6; stroke-dasharray:2 3; opacity:0.55; }
+.room-destroyed .room-label{ fill:#4a4a4a; }
+.room-destroyed{ cursor:not-allowed; }
+
 .hazard-badge{ font-size:11px; font-family:'Space Mono',monospace; font-weight:700; text-anchor:middle; pointer-events:none; }
 .hazard-badge.pit{ fill: var(--pit); }
 .hazard-badge.bat{ fill: var(--bat); }
@@ -158,6 +162,7 @@ main{
 .hazard-badge.molotov{ fill: var(--molotov); }
 .hazard-badge.fox{ fill: var(--fox); }
 .hazard-badge.penthouse{ fill: var(--penthouse); }
+.hazard-badge.destroyed{ fill:#7a7a7a; }
 
 .legend{
   display:flex; gap:14px; flex-wrap:wrap; margin-top:8px;
@@ -172,7 +177,13 @@ main{
 .legend i.molotov{ background: var(--molotov); box-shadow:0 0 5px var(--molotov); }
 .legend i.fox{ background: var(--fox); box-shadow:0 0 5px var(--fox); }
 .legend i.penthouse{ background: var(--penthouse); box-shadow:0 0 5px var(--penthouse); }
+.legend i.destroyed{ background:#4a4a4a; }
 .legend i.current{ background: var(--phosphor); box-shadow:0 0 5px var(--phosphor); }
+
+#statusVal.enraged-text{ color: var(--danger); text-shadow:0 0 6px rgba(255,77,77,0.7); animation: pulseText 1.1s infinite; }
+@keyframes pulseText{ 0%,100%{ opacity:1; } 50%{ opacity:0.55; } }
+.mapPane.enraged-pane{ border-color: var(--danger); box-shadow: 0 0 0 1px #000, 0 0 24px rgba(255,77,77,0.35), inset 0 0 40px rgba(255,77,77,0.04); animation: pulseBorder 1.4s infinite; }
+@keyframes pulseBorder{ 0%,100%{ box-shadow: 0 0 0 1px #000, 0 0 16px rgba(255,77,77,0.25); } 50%{ box-shadow: 0 0 0 1px #000, 0 0 30px rgba(255,77,77,0.55); } }
 
 .stats{
   display:flex; justify-content:space-between; margin-top:10px;
@@ -275,16 +286,18 @@ footer{
       <span>ROOM <b id="roomNum">--</b></span>
       <span>KNIVES <span class="knifeVal" id="knifeCount">5</span></span>
       <span>GEARS <span class="gearVal" id="gearCount">0</span></span>
+      <span>STATUS <b id="statusVal">CALM</b></span>
     </div>
     <div class="legend">
       <span><i class="current"></i>You</span>
-      <span><i class="pit"></i>Pit nearby</span>
-      <span><i class="bat"></i>Bats nearby</span>
+      <span><i class="pit"></i>Pit</span>
+      <span><i class="bat"></i>Bats</span>
       <span><i class="joshomatic"></i>Joshomatic</span>
-      <span><i class="rick"></i>Rick66 nearby</span>
-      <span><i class="molotov"></i>Mister Molotov nearby</span>
-      <span><i class="fox"></i>Fox Ferrari nearby</span>
-      <span><i class="penthouse"></i>The Penthouse nearby</span>
+      <span><i class="rick"></i>Rick66</span>
+      <span><i class="molotov"></i>Mister Molotov</span>
+      <span><i class="fox"></i>Fox Ferrari</span>
+      <span><i class="penthouse"></i>The Penthouse</span>
+      <span><i class="destroyed"></i>Destroyed</span>
     </div>
   </section>
 
@@ -360,6 +373,7 @@ Object.keys(adj).forEach(a=>{
 // ---------- GAME STATE ----------
 let state = null;
 let gearsCollected = 0;
+let carriedKnives = 4; // first descent grants 4+1 = 5 knives; later descents carry over
 
 function rand(n){ return 1 + Math.floor(Math.random()*n); }
 
@@ -406,7 +420,8 @@ function freshGame(){
     joshomaticRevealed: false, pitsRevealed: false,
     revealRick: false, revealMolotov: false, revealFox: false,
     penthouseVisited: false,
-    knives: 5, turn: 0, over: false,
+    destroyedRooms: [], enraged: false,
+    knives: Math.min(carriedKnives + 1, 5), turn: 0, over: false,
     mode: 'move',
     aimPath: []
   };
@@ -559,6 +574,26 @@ function playPenthouseSound(){
   });
 }
 
+function playHuntKill(){
+  ensureAudio(); if(!audioCtx) return;
+  playRoar();
+  setTimeout(()=>{
+    if(!audioCtx) return;
+    const dur = 0.22;
+    const bufferSize = Math.floor(audioCtx.sampleRate * dur);
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for(let i=0;i<bufferSize;i++){ data[i] = (Math.random()*2-1) * (1 - i/bufferSize); }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+dur);
+    noise.connect(gain).connect(audioCtx.destination);
+    noise.start();
+  }, 320);
+}
+
 const rickQuotes = [
   '"Sharp knives, sharper wits, kid."',
   '"Never trust a quiet tunnel."',
@@ -610,12 +645,41 @@ function renderMap(){
   });
 
   // nodes
-  const isAdjacent = adj[state.player];
+  const isAdjacent = adj[state.player].filter(r => !state.destroyedRooms.includes(r));
   for(let r=1; r<=20; r++){
     const g = document.createElementNS(nsSVG,'g');
     let classes = ['room'];
     let hazardType = null;
     let revealedOnly = false;
+
+    if(state.destroyedRooms.includes(r)){
+      classes.push('room-destroyed');
+      g.setAttribute('class', classes.join(' '));
+      g.setAttribute('data-room', r);
+
+      const circ = document.createElementNS(nsSVG,'circle');
+      circ.setAttribute('cx', pos[r].x); circ.setAttribute('cy', pos[r].y);
+      circ.setAttribute('r', 15);
+      circ.setAttribute('class','room-circle');
+      g.appendChild(circ);
+
+      const label = document.createElementNS(nsSVG,'text');
+      label.setAttribute('x', pos[r].x); label.setAttribute('y', pos[r].y+1);
+      label.setAttribute('class','room-label');
+      label.textContent = r;
+      g.appendChild(label);
+
+      const badge = document.createElementNS(nsSVG,'text');
+      badge.setAttribute('x', pos[r].x);
+      badge.setAttribute('y', pos[r].y - 20);
+      badge.setAttribute('class', 'hazard-badge destroyed');
+      badge.textContent = '✕ DESTROYED';
+      g.appendChild(badge);
+
+      svg.appendChild(g);
+      continue;
+    }
+
     if(r === state.player){
       classes.push('room-current');
     } else {
@@ -671,6 +735,11 @@ function renderMap(){
 
   document.getElementById('gearCount').textContent = gearsCollected;
 
+  const statusEl = document.getElementById('statusVal');
+  statusEl.textContent = state.enraged ? 'ENRAGED' : 'CALM';
+  statusEl.classList.toggle('enraged-text', state.enraged);
+  document.querySelector('.mapPane').classList.toggle('enraged-pane', state.enraged);
+
   document.getElementById('roomNum').textContent = state.player;
   document.getElementById('knifeCount').textContent = state.knives;
   document.getElementById('turnLabel').textContent = 'TURN ' + state.turn;
@@ -679,7 +748,7 @@ function renderMap(){
 function renderAdjacentButtons(){
   const box = document.getElementById('adjacentRooms');
   box.innerHTML = '';
-  adj[state.player].forEach(r=>{
+  adj[state.player].filter(r => !state.destroyedRooms.includes(r)).forEach(r=>{
     const b = document.createElement('button');
     b.className = 'roomBtn';
     if(state.mode==='aim' && state.aimPath.includes(r)) b.classList.add('picked');
@@ -719,6 +788,7 @@ function describeSenses(){
 // ---------- ACTIONS ----------
 function onRoomClick(r){
   if(state.over) return;
+  if(state.destroyedRooms.includes(r)) return;
   if(state.mode === 'move'){
     if(adj[state.player].includes(r)) doMove(r);
   } else if(state.mode === 'aim'){
@@ -784,30 +854,100 @@ function resolveRoom(depth){
     state.revealRick = true;
     state.revealMolotov = true;
     state.revealFox = true;
+    if(!state.rick66Room){
+      playRickSound();
+      log("Rick66 turns out to be here after all, boots up on the coffee table: \"Figured this was as good a place as any to wait.\" He tops off your knives.", 'good');
+      maybeQuote('Rick66', rickQuotes);
+      state.knives = 5;
+    }
   }
   if(state.bats.includes(state.player)){
     log('Superbats! They snatch you up and dump you somewhere else entirely.', 'bad');
-    const options = Array.from({length:20}, (_,i)=>i+1).filter(r=>r!==state.player);
+    const options = Array.from({length:20}, (_,i)=>i+1).filter(r=>r!==state.player && !state.destroyedRooms.includes(r));
     state.player = options[Math.floor(Math.random()*options.length)];
     resolveRoom(depth+1);
   }
 }
 
-function wanderJoshomatic(){
-  const opts = adj[state.joshomatic];
-  state.joshomatic = opts[Math.floor(Math.random()*opts.length)];
+function relocateJoshomatic(newRoom){
+  const oldRoom = state.joshomatic;
+  state.joshomatic = newRoom;
+  maybeDestroyRoom(oldRoom);
+  if(state.over) return;
   if(state.joshomatic === state.player){
     endGame(false, "Joshomatic wanders straight into your room. There is nowhere to run.");
   }
 }
 
+function maybeDestroyRoom(room){
+  if(gearsCollected < 7) return;
+  if(room === state.penthouseRoom || room === state.player) return;
+  if(state.destroyedRooms.includes(room)) return;
+  const destroyChance = Math.min((gearsCollected-6)*0.07, 0.45);
+  if(Math.random() < destroyChance){
+    state.destroyedRooms.push(room);
+    log('Joshomatic tears through room ' + room + ' as it leaves — the ceiling comes down. That tunnel is gone for good.', 'bad');
+  }
+}
+
+function wanderJoshomatic(){
+  // Joshomatic ignores pits entirely (never checked against them) and is barred from The Penthouse.
+  const opts = adj[state.joshomatic].filter(r => r !== state.penthouseRoom && !state.destroyedRooms.includes(r));
+  if(opts.length === 0) return;
+  const newRoom = opts[Math.floor(Math.random()*opts.length)];
+  relocateJoshomatic(newRoom);
+}
+
+function leapJoshomatic(){
+  const options = Array.from({length:20}, (_,i)=>i+1)
+    .filter(r => r !== state.joshomatic && r !== state.penthouseRoom && !state.destroyedRooms.includes(r));
+  if(options.length === 0) return;
+  const newRoom = options[Math.floor(Math.random()*options.length)];
+  playRoar();
+  log('Joshomatic lets out a shrieking wail of feedback and leaps clear across the cave — it lands in room ' + newRoom + '.', 'bad');
+  relocateJoshomatic(newRoom);
+}
+
+function huntCharacter(){
+  const targets = [];
+  if(state.rick66Room) targets.push({ key:'rick66Room', line:"Joshomatic corners Rick66 in a side tunnel. The radio crackles once and goes silent." });
+  if(state.molotovRoom) targets.push({ key:'molotovRoom', line:"Joshomatic catches Mister Molotov mid-strike. The flame gutters and dies." });
+  if(state.foxRoom) targets.push({ key:'foxRoom', line:"Joshomatic silences Fox Ferrari's bassline for good." });
+  if(targets.length === 0) return;
+  const victim = targets[Math.floor(Math.random()*targets.length)];
+  state[victim.key] = null;
+  log(victim.line, 'bad');
+  playHuntKill();
+}
+
 function joshomaticAmbient(){
   if(state.over) return;
-  const wanderChance = Math.min(0.30 + gearsCollected*0.07, 0.9);
-  if(Math.random() < wanderChance){
-    wanderJoshomatic();
-    if(state.over) return;
+
+  if(gearsCollected >= 5){
+    const huntChance = Math.min((gearsCollected-4)*0.06, 0.5);
+    if(Math.random() < huntChance){
+      huntCharacter();
+      if(state.over) return;
+    }
   }
+
+  let moved = false;
+  if(state.enraged && gearsCollected >= 6){
+    const leapChance = Math.min((gearsCollected-5)*0.08, 0.6);
+    if(Math.random() < leapChance){
+      leapJoshomatic();
+      moved = true;
+      if(state.over) return;
+    }
+  }
+  if(!moved){
+    const wanderChance = Math.min(0.30 + gearsCollected*0.07, 0.9);
+    if(Math.random() < wanderChance){
+      wanderJoshomatic();
+      if(state.over) return;
+    }
+  }
+
   if(Math.random() < 0.25){
     log(joshomaticFlavor[Math.floor(Math.random()*joshomaticFlavor.length)], 'sense');
   }
@@ -828,7 +968,7 @@ function fireKnife(path){
   log('You send a knife toward ' + path.join(' → ') + '.', 'you');
 
   let current = state.player;
-  let hit = false, selfHit = false, deflected = false;
+  let hit = false, selfHit = false, deflected = false, batKilled = false;
   const travel = [];
 
   for(const target of path){
@@ -852,6 +992,12 @@ function fireKnife(path){
       }
       break;
     }
+    if(state.bats.includes(current)){
+      state.bats = state.bats.filter(b => b !== current);
+      log('The knife catches a superbat mid-flight — it shrieks and drops from the ceiling, dead.', 'good');
+      batKilled = true;
+      continue;
+    }
     if(current === state.player){ selfHit = true; break; }
   }
 
@@ -865,6 +1011,11 @@ function fireKnife(path){
   }
 
   if(!deflected) log('The knife clatters uselessly into the dark. No hit.', 'bad');
+
+  if(gearsCollected >= 6 && !state.enraged){
+    state.enraged = true;
+    log('Something about that failed throw pushes Joshomatic over the edge — it goes berserk.', 'bad');
+  }
 
   joshomaticAmbient();
   if(state.over) return;
@@ -898,7 +1049,16 @@ function endGame(won, text){
     buildGearTeeth();
     playChime();
     text += ' You pry a gear loose and pocket it — ' + gearsCollected + ' collected so far.';
+  } else if(gearsCollected > 0){
+    gearsCollected--;
+    document.getElementById('gearCount').textContent = gearsCollected;
+    text += ' In the fall, one of your gears slips loose and is lost — ' + gearsCollected + ' remain.';
   }
+
+  carriedKnives = state.knives;
+  const nextKnives = Math.min(carriedKnives + 1, 5);
+  text += ' You will descend again with ' + nextKnives + ' knife' + (nextKnives===1 ? '' : 's') + '.';
+
   body.textContent = text;
 
   log(text, won ? 'good' : 'bad');
